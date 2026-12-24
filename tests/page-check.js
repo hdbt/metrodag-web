@@ -91,8 +91,11 @@ function chromeCandidates() {
 
 async function launchChrome() {
   const profile = await Deno.makeTempDir({ prefix: 'page-check-' });
-  const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run',
-    '--no-default-browser-check', '--disable-extensions', '--window-size=1280,1000', 'about:blank'];
+  // A private window keeps what the page downloads in memory, as on a first
+  // visit, and leaves little in the profile to remove afterwards.
+  const args = ['--headless=new', '--incognito', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+    '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-component-update',
+    '--disable-background-networking', '--window-size=1280,1000', 'about:blank'];
   // A runner of GitHub's is thrown away after the job. Chrome's sandbox does
   // not start on every one of them, and nothing else there could reach the
   // debugging port.
@@ -121,14 +124,17 @@ async function launchChrome() {
   const quietly = (program, args) =>
     new Deno.Command(program, { args, stdin: 'null', stdout: 'null', stderr: 'null' }).output().catch(() => {});
   const removeProfile = async () => {
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 20; i++) {
+      // On Windows rd gives up on a file that is still in use and can be
+      // tried again; Deno.remove() can wait for such a file without end.
+      if (Deno.build.os === 'windows') await quietly('cmd', ['/d', '/c', 'rd', '/s', '/q', profile]);
+      else await Deno.remove(profile, { recursive: true }).catch(() => {});
       try {
-        await Deno.remove(profile, { recursive: true });
-        return true;
+        await Deno.stat(profile);
       } catch (error) {
         if (error instanceof Deno.errors.NotFound) return true;
-        await sleep(500);
       }
+      await sleep(500);
     }
     return false;
   };
