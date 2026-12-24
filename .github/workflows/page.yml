@@ -1,0 +1,170 @@
+name: Page
+
+# Checks that the page still draws, and once a week looks for a new metrodag
+# release to serve. See "Automation" in the README.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Mondays at 05:23 UTC.
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Named, so that a step fails when the first command of a pipe does.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Check the page
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Test the DAGitty reader
+        run: deno run --allow-read tests/parser-tests.js
+
+      - name: Draw and download in Chrome, from this commit
+        run: deno run --allow-all tests/page-check.js
+
+      # The page as visitors get it, which also depends on GitHub Pages.
+      - name: Draw and download in Chrome, from the published page
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+        env:
+          PAGE_URL: https://hdbt.github.io/metrodag-web/
+        run: deno run --allow-all tests/page-check.js
+
+      - name: Keep the screenshot and R's messages
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: page-check
+          path: page-check-output/
+          if-no-files-found: ignore
+
+  update:
+    name: Look for a new metrodag release
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write        # to push the branch with the new build
+      pull-requests: write   # to propose it
+      issues: write          # to say so where pull requests are not allowed
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Ask R-universe which build it has
+        id: look
+        run: >
+          deno run --allow-net --allow-read --allow-write --allow-env
+          tools/update-metrodag.js --dry-run --notes "$RUNNER_TEMP/notes.md"
+
+      - name: See whether this build is proposed already
+        id: proposed
+        if: steps.look.outputs.status == 'update'
+        env:
+          NEW: ${{ steps.look.outputs.new }}
+        run: |
+          if git ls-remote --exit-code --heads origin "metrodag-$NEW" > /dev/null; then
+            echo "The branch metrodag-$NEW is there already, so there is nothing to do."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Put the new build in place
+        if: steps.look.outputs.status == 'update' && steps.proposed.outputs.exists != 'true'
+        run: >
+          deno run --allow-net --allow-read --allow-write --allow-env
+          tools/update-metrodag.js --notes "$RUNNER_TEMP/notes.md"
+
+      - name: Check the page with the new build
+        id: check
+        if: steps.look.outputs.status == 'update' && steps.proposed.outputs.exists != 'true'
+        continue-on-error: true
+        run: deno run --allow-all tests/page-check.js 2>&1 | tee "$RUNNER_TEMP/check.txt"
+
+      # A workflow's own pull request starts no checks, so the result of the
+      # check above goes into its text.
+      - name: Propose the change
+        if: steps.look.outputs.status == 'update' && steps.proposed.outputs.exists != 'true'
+        env:
+          NEW: ${{ steps.look.outputs.new }}
+          TITLE: ${{ steps.look.outputs.title }}
+          CHECK: ${{ steps.check.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          branch="metrodag-$NEW"
+          notes="$RUNNER_TEMP/notes.md"
+          {
+            echo
+            echo "## Page check"
+            echo
+            if [ "$CHECK" = success ]; then
+              echo "Passed with the new build, in [the run that made this change]($RUN_URL):"
+            else
+              echo "**Failed** with the new build, in [the run that made this change]($RUN_URL):"
+            fi
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/check.txt"
+            echo '```'
+            echo
+            echo "No check starts by itself on a pull request that a workflow opened. The checks run when this is merged."
+          } >> "$notes"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -A pkg demo.js
+          git commit -m "$TITLE"
+          git push origin "$branch"
+          if ! gh pr create --base main --head "$branch" --title "$TITLE" --body-file "$notes"; then
+            {
+              echo
+              echo "This repository does not let workflows open pull requests, so this is an issue. Open the pull request here: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch?expand=1"
+            } >> "$notes"
+            gh issue create --title "$TITLE" --body-file "$notes"
+          fi
+
+      - name: Keep the screenshot and R's messages
+        if: steps.check.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: page-check-new-build
+          path: page-check-output/
+          if-no-files-found: ignore
+
+      - name: Fail if the page does not work with the new build
+        if: steps.check.outcome == 'failure'
+        run: |
+          echo "::error::The page check failed with the new build. The proposal says so."
+          exit 1
+
+      # Once for each release: an issue with this title, open or closed, is
+      # not opened again.
+      - name: Say that a release has no build this page can use
+        if: steps.look.outputs.status == 'no-build'
+        env:
+          TITLE: ${{ steps.look.outputs.title }}
+        run: |
+          if gh issue list --state all --limit 500 --json title --jq '.[].title' | grep -Fxq "$TITLE"; then
+            echo "There is an issue about this already."
+          else
+            gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/notes.md"
+          fi

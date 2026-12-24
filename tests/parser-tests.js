@@ -7,7 +7,7 @@
 // Part 2 checks the reader's own messages and the checks made for metrodag.
 //
 // Run with Deno from the repository root:
-//   deno run --allow-read browser-demo/tests/parser-tests.js
+//   deno run --allow-read tests/parser-tests.js
 // or open tests/index.html from a local server.
 
 import { parseDagitty, metrodagRefusal, inDagittyOrder, DagittySyntaxError, ROLES } from '../dagitty-parse.js';

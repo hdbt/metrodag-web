@@ -35,7 +35,9 @@ not load JavaScript modules from `file:` addresses.
 | `demo.js` | Starts R, sends it the graph, shows the figure and the messages, offers the downloads. |
 | `demo.R` | The R functions the page calls: layout, figure, other formats, size advice. |
 | `pkg/` | metrodag 0.3.0 as built for WebAssembly by R-universe. |
-| `tests/` | Tests of the reader against the dagitty package. |
+| `tests/` | Tests of the reader against the dagitty package, and a check of the whole page in Chrome. |
+| `tools/` | The script that fetches a new metrodag release. |
+| `.github/workflows/page.yml` | Runs the tests on GitHub and looks for a new release every week; see [Automation](#automation). |
 
 1. `demo.js` loads webR 0.6.1 (R 4.6.0) from `webr.r-wasm.org` and installs
    igraph, ggplot2, gtable, ragg and svglite from `repo.r-wasm.org`, webR's
@@ -161,18 +163,20 @@ no Cairo device:
 - **Two other sites.** The page depends on `webr.r-wasm.org` and
   `repo.r-wasm.org` being reachable. The packages from `repo.r-wasm.org` are
   whatever versions it holds for R 4.6 on the day, so they can change under
-  the page.
+  the page. The weekly check (see [Automation](#automation)) is there to
+  notice when that breaks it.
 - **Console messages.** While packages download, the browser console fills
   with "Refused to get unsafe header" errors. They come from webR reading
   response headers and do no harm.
 
 ## What was checked
 
-On 24 December 2026, in the browser pane of the Claude desktop app (Chromium),
-with the folder served by `python -m http.server` and no extra HTTP headers
-(`crossOriginIsolated` was `false`). On the published page the same day: the
-example, the four downloads, the size advice at 45 mm and the six gallery
-DAGs.
+By hand on 24 December 2026, in a Chromium browser, with the folder served by
+`python -m http.server` and no extra HTTP headers (`crossOriginIsolated` was
+`false`). On the published page the same day: the example, the four
+downloads, the size advice at 45 mm and the six gallery DAGs. Since then the
+reader, the four downloads of the example and the size advice are checked
+again on every change and every week; see [Automation](#automation).
 
 - The reader agrees with dagitty 0.3.4 on all 182 test inputs: 126 are read
   identically and listed in the same order; both refuse 42; the reader alone
@@ -204,8 +208,7 @@ DAGs.
 - The six gallery DAGs, as DAGitty code, all draw at 180 mm (times above).
 
 Not checked: Firefox, Safari, a phone, a screen reader, and the browser's
-save dialog (the pane does not let a test answer it, so the files were taken
-from the page's download links).
+save dialog (the files were taken from the page's download links instead).
 
 ## Open points
 
@@ -218,27 +221,92 @@ from the page's download links).
   svglite can go, the download shrinks by 18 MB, and `cairo_pdf()` embeds
   fonts.
 
-## Updating to a new metrodag release
-
-1. Download the new build from
-   `https://cran.r-universe.dev/bin/emscripten/contrib/4.6/metrodag_<version>.tgz`
-   into `pkg/` and remove the old one. Use the folder for the R version of the
-   webR release in `demo.js` if that has changed.
-2. Change the version and the file name in `METRODAG` at the top of `demo.js`.
-3. Check that `demo.R` still finds `.metro_cairo_available()`, or that
-   metrodag now offers another way to write PDF without Cairo.
-4. Draw the example and one DAG with a latent variable, and download every
-   format.
-
 ## Tests
+
+Both need [Deno](https://deno.com/); the second also needs Chrome.
 
 ```sh
 deno run --allow-read tests/parser-tests.js
+deno run --allow-all tests/page-check.js
 ```
 
-or open `tests/index.html` from the local server. `tests/make-reference.R`
-rebuilds `tests/dagitty-reference.json` from `tests/probes.json` in desktop R
-with the dagitty package.
+The first tests the reader against dagitty's own results. It also runs in a
+browser: open `tests/index.html` from the local server.
+`tests/make-reference.R` rebuilds `tests/dagitty-reference.json` from
+`tests/probes.json` in desktop R with the dagitty package.
+
+The second serves this folder, opens it in Chrome without a window, and
+checks what a visitor would do:
+
+- R starts and the example is drawn at 120 mm, by the metrodag version that
+  `demo.js` names.
+- PNG, SVG, PDF and TIFF are written and each is a file of its kind. The
+  example has an unobserved variable, so the PDF fails if metrodag's private
+  `.metro_cairo_available()` is gone (see [Devices](#devices)).
+- At 40 mm the page shows metrodag's message and the width that
+  `diagnose_metro_dag()` suggests, and the figure is drawn at that width.
+
+It takes about three minutes. With `PAGE_URL` set it checks a page that is
+already served, such as the published one, and `CHROME` names another
+browser. After a failure, a screenshot and R's messages are in
+`page-check-output/`. It does not look at the figures, try other DAGs, styles
+or directions, or use any browser but Chrome.
+
+## Automation
+
+`.github/workflows/page.yml` runs on GitHub Actions: on every push to `main`,
+on pull requests, every Monday at 05:23 UTC, and when started by hand from
+the Actions tab.
+
+**The check** runs both tests above on the commit. On Mondays, and when
+started by hand, it also runs the page check on the published page. That is
+the run that notices when `webr.r-wasm.org` or `repo.r-wasm.org` no longer
+serve what the page needs. GitHub emails the repository's owner when a run
+fails, and the screenshot is attached to the run.
+
+**The update** runs on Mondays and when started by hand. It asks R-universe
+which WebAssembly build of metrodag it has for R 4.6. If that is newer than
+the one in `pkg/`, `tools/update-metrodag.js` fetches it, compares its
+checksum with R-universe's record, swaps the file and changes `demo.js`. The
+workflow then runs the page check with the new build and pushes the result as
+a branch `metrodag-<version>` with a pull request that carries the outcome of
+the check and a list of what a person should still look at. Nothing is
+published until that pull request is merged.
+
+- This repository does not let workflows open pull requests (Settings,
+  Actions, General, "Allow GitHub Actions to create and approve pull
+  requests"). While that is off, the workflow opens an issue instead, with a
+  link that opens the pull request.
+- A release is proposed once. As long as its branch exists, later runs leave
+  it alone; delete the branch without merging and it is proposed again.
+- If CRAN has a release for which R-universe has no build for R 4.6, the
+  workflow opens an issue, once for each release. That is what happens when
+  webR moves to a newer R: the page then has to move to that webR release
+  first, by hand.
+- GitHub switches scheduled workflows off in a public repository after 60
+  days without a commit. It sends an email first, and "Enable workflow" on
+  the Actions tab turns them back on.
+
+## Updating to a new metrodag release
+
+The weekly run proposes it. By hand:
+
+1. Run the update script. It puts the new build in `pkg/`, removes the old
+   one and changes `METRODAG` at the top of `demo.js`:
+
+   ```sh
+   deno run --allow-net --allow-read --allow-write --allow-env tools/update-metrodag.js
+   ```
+
+2. Run the page check (see [Tests](#tests)). If the PDF fails, `demo.R` no
+   longer finds `.metro_cairo_available()`; see whether metrodag now offers
+   another way to write PDF without Cairo.
+3. Compare the messages in `metrodagRefusal()` (`dagitty-parse.js`) with the
+   ones the new release gives. No test does that.
+4. Change the version where this README and the page name it.
+
+When the webR release in `demo.js` changes to one with another R, change
+`R_SERIES` in `tools/update-metrodag.js` to match.
 
 ## Licence
 
