@@ -101,34 +101,36 @@ no Cairo device:
 
 ## Limits
 
-- **Speed.** Layout is the slow step, and R in the browser ran it 2 to 5
-  times slower than desktop R on the same computer at the same time. The
-  figures below are from 24 December 2026 on a four-core laptop whose
-  processors were fully occupied by other R jobs, with the page in a browser
-  pane that was not on screen, so they are upper bounds. The six gallery DAGs
-  were written as DAGitty code with their labels as names and drawn at 180 mm
-  (the sixth without its ranks, which the code cannot express):
+- **Speed.** Layout is the slow step, and R in the browser ran it 2 to 6
+  times slower than desktop R on the same computer. The figures below are
+  from 24 December 2026, taken on the published page on a four-core laptop
+  with nothing else running; the page was in a browser pane that was not on
+  screen, which can slow it. The six gallery DAGs were written as DAGitty
+  code with their labels as names and drawn at 180 mm (the sixth without its
+  ranks, which the code cannot express). Desktop R was timed straight
+  afterwards, from the same code:
 
   | Gallery DAG | Variables | Arrows | Layout in the browser | Layout in desktop R | Drawing in the browser |
   |:--|--:|--:|--:|--:|--:|
-  | 01 alcohol | 7 | 11 | 44 s | not recorded | 28 s |
-  | 02 air pollution | 9 | 13 | 128 s | 24 s | 29 s |
-  | 03 sugary drinks | 9 | 13 | 285 s | 121 s | 18 s |
-  | 04 statin | 11 | 15 | 208 s | 79 s | 25 s |
-  | 05 obesity | 7 | 12 | 52 s | 11 s | 30 s |
-  | 06 longitudinal | 9 | 14 | 74 s | 15 s | 24 s |
+  | 01 alcohol | 7 | 11 | 12 s | 3 s | 10 s |
+  | 02 air pollution | 9 | 13 | 25 s | 9 s | 11 s |
+  | 03 sugary drinks | 9 | 13 | 57 s | 32 s | 12 s |
+  | 04 statin | 11 | 15 | 59 s | 12 s | 12 s |
+  | 05 obesity | 7 | 12 | 14 s | 4 s | 14 s |
+  | 06 longitudinal | 9 | 14 | 31 s | 5 s | 7 s |
 
-  The page's own example (5 variables, 6 arrows) took 3 to 9 s to lay out and
-  10 to 40 s to draw, depending on what else the computer was doing; every
-  further format took 6 to 12 s. A first visit (from an address the browser
-  had not seen, so that nothing was cached) had R started after 16 s, the
-  packages installed after 39 s, R ready after 53 s and the example on screen
-  after 79 s; with the files cached, R was ready after 24 to 40 s. Earlier the same day, with fewer other jobs, the alcohol DAG
-  laid out in 16 s. So a DAG of up to about six variables stays comfortable
-  (well under a minute), seven to nine variables take one to five minutes
-  here, and for anything larger R on the visitor's own computer is the better
-  tool. `diagnose_metro_dag()` draws a figure several times: for the example
-  at 45 mm it took about 45 s after the failed attempt.
+  Drawing is the PNG written by `save_metro_dag()`, which desktop R did in 2
+  to 5 s. The page's own example (5 variables, 6 arrows) took 2 to 3 s to
+  lay out and 4 to 6 s to draw, and every further format 2 to 5 s. On three
+  visits R was ready after 20 to 27 s and the example on screen after 27 to
+  36 s; on a fast connection the first visit, which had to download
+  everything, was no slower than the later ones. So a DAG of up to seven
+  variables is drawn in under half a minute, and one of nine to eleven
+  variables in half a minute to a little over one. For the example at 45 mm,
+  the refusal came after 10 s and the size from `diagnose_metro_dag()` 24 s
+  later. Other work on the computer slows all of this a great deal: with the
+  processors fully occupied by other R jobs, the same six layouts took 44 to
+  285 s in the browser.
 - **Download.** The first visit fetches about 60 MB, going by the sizes of
   the files: webR's main files (15.5 MB), 28 packages (43 MB, of which stringi
   is 14 MB) and metrodag (0.5 MB). The parts of base R that webR fetches when
@@ -168,7 +170,9 @@ no Cairo device:
 
 On 24 December 2026, in the browser pane of the Claude desktop app (Chromium),
 with the folder served by `python -m http.server` and no extra HTTP headers
-(`crossOriginIsolated` was `false`):
+(`crossOriginIsolated` was `false`). On the published page the same day: the
+example, the four downloads, the size advice at 45 mm and the six gallery
+DAGs.
 
 - The reader agrees with dagitty 0.3.4 on all 182 test inputs: 126 are read
   identically and listed in the same order; both refuse 42; the reader alone
@@ -199,14 +203,14 @@ with the folder served by `python -m http.server` and no extra HTTP headers
   screen 375 pixels wide.
 - The six gallery DAGs, as DAGitty code, all draw at 180 mm (times above).
 
-Not checked: Firefox, Safari, a phone, a screen reader, timings on a quiet
-computer, and the browser's save dialog (the pane does not let a test answer
-it, so the files were taken from the page's download links).
+Not checked: Firefox, Safari, a phone, a screen reader, and the browser's
+save dialog (the pane does not let a test answer it, so the files were taken
+from the page's download links).
 
 ## Open points
 
 - Firefox, Safari, phones and screen readers are untested.
-- The timings above are from a busy computer and should be measured again.
+- The timings above are from one laptop and one browser.
 - The PDF depends on a private function of metrodag and has no embedded
   fonts. An argument or option in metrodag to choose the device would remove
   the dependency.
