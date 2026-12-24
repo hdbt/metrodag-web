@@ -1,0 +1,160 @@
+/* metrodag browser demo. Colours follow the documentation site. */
+:root {
+  --navy: #1F2A36;
+  --blue: #1F6FB2;
+  --blue-dark: #185A91;
+  --soft: #5B6775;
+  --line: #D5DCE4;
+  --paper: #F6F8FA;
+  --problem: #8F2D14;
+  --problem-paper: #FCEFEA;
+  --note-paper: #FFF7E0;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--navy);
+  background: #fff;
+}
+
+.wrap { max-width: 72rem; margin: 0 auto; padding: 0 1rem; }
+
+a { color: var(--blue); }
+a:hover { color: var(--blue-dark); }
+
+.top { background: var(--navy); }
+.top .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  padding-top: 0.7rem;
+  padding-bottom: 0.7rem;
+}
+.top a { color: #fff; text-decoration: none; }
+.top a:hover, .top a:focus-visible { color: #fff; text-decoration: underline; }
+.brand { font-weight: 700; font-size: 1.15rem; letter-spacing: -0.01em; }
+.top nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+
+h1 { font-size: 1.7rem; line-height: 1.2; margin: 1.5rem 0 0.5rem; }
+h2 { font-size: 1.15rem; margin: 0 0 0.75rem; }
+h3 { font-size: 1rem; margin: 1.25rem 0 0.5rem; }
+.lead { max-width: 46rem; margin: 0 0 1.25rem; }
+
+.columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+@media (min-width: 60rem) {
+  .columns { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
+}
+
+.panel { border: 1px solid var(--line); border-radius: 6px; padding: 1rem; background: #fff; }
+
+label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 0.25rem; }
+
+textarea, select, input[type="number"] {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #8A96A3;
+  border-radius: 4px;
+  padding: 0.45rem 0.55rem;
+}
+textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  resize: vertical;
+  min-height: 10rem;
+  white-space: pre;
+  overflow: auto;
+}
+textarea:focus-visible, select:focus-visible, input:focus-visible, button:focus-visible,
+a:focus-visible, summary:focus-visible {
+  outline: 3px solid #5AB4F0;
+  outline-offset: 1px;
+}
+
+.help { color: var(--soft); font-size: 0.875rem; margin: 0.4rem 0 0; }
+.summary { font-size: 0.875rem; margin: 0.4rem 0 0; min-height: 1.3rem; }
+.summary.bad { color: var(--problem); }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+button {
+  font: inherit;
+  font-weight: 600;
+  color: var(--navy);
+  background: #fff;
+  border: 1px solid var(--navy);
+  border-radius: 4px;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { background: var(--paper); }
+button.primary { color: #fff; background: var(--blue); border-color: var(--blue); }
+button.primary:hover:not(:disabled) { background: var(--blue-dark); border-color: var(--blue-dark); }
+button:disabled { opacity: 0.55; cursor: default; }
+
+.status { color: var(--soft); font-size: 0.9rem; margin: 0.6rem 0 0; min-height: 1.35rem; }
+
+.placeholder { color: var(--soft); margin: 0; }
+figure { margin: 0; }
+.frame {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: 0.75rem;
+  overflow: auto;
+  text-align: center;
+}
+.frame img { display: inline-block; max-width: 100%; height: auto; background: #fff; vertical-align: top; }
+figcaption { color: var(--soft); font-size: 0.875rem; margin-top: 0.4rem; }
+figure.stale .frame img { opacity: 0.4; }
+.outdated { font-size: 0.875rem; margin: 0.4rem 0 0; }
+
+.problem {
+  border-left: 4px solid var(--problem);
+  background: var(--problem-paper);
+  color: var(--problem);
+  padding: 0.6rem 0.8rem;
+  margin-bottom: 0.75rem;
+  white-space: pre-wrap;
+}
+.advice { border-left: 4px solid var(--blue); background: var(--paper); padding: 0.6rem 0.8rem; margin-bottom: 0.75rem; }
+.advice button { margin-top: 0.5rem; }
+.warnings {
+  border-left: 4px solid #B7791F;
+  background: var(--note-paper);
+  margin: 0.75rem 0 0;
+  padding: 0.6rem 0.8rem 0.6rem 1.9rem;
+  font-size: 0.9rem;
+}
+
+details { margin-top: 1.25rem; }
+summary { cursor: pointer; font-weight: 600; }
+pre {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.6rem 0.75rem;
+  overflow: auto;
+  font-size: 0.85rem;
+  margin: 0.5rem 0;
+}
+
+.about { max-width: 46rem; margin: 2rem 0 3rem; }
+.about h2 { margin-bottom: 0.5rem; }
+
+[hidden] { display: none !important; }

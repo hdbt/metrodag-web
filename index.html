@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draw a DAGitty model with metrodag</title>
+<meta name="description" content="Paste DAGitty model code and download the causal diagram as a journal figure, drawn by the R package metrodag in your browser.">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="https://hdbt.github.io/metrodag/">metrodag</a>
+    <nav aria-label="metrodag">
+      <a href="https://hdbt.github.io/metrodag/">Documentation</a>
+      <a href="https://CRAN.R-project.org/package=metrodag">CRAN</a>
+      <a href="https://github.com/hdbt/metrodag">Source</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>Draw a DAGitty model as a journal figure</h1>
+  <p class="lead">Paste the model code from <a href="https://dagitty.net/">dagitty.net</a>.
+    The R package <a href="https://hdbt.github.io/metrodag/">metrodag</a> lays the diagram out,
+    checks that every arrow and label fits the column width you choose, and gives you the file.</p>
+
+  <div class="columns">
+    <section class="panel" aria-labelledby="input-heading">
+      <h2 id="input-heading">Model</h2>
+      <label for="code">DAGitty model code</label>
+      <textarea id="code" rows="15" spellcheck="false" autocomplete="off" autocapitalize="off"
+        aria-describedby="code-help code-summary">dag {
+  "Statin therapy" [exposure]
+  "Vascular events" [outcome]
+  Age [adjusted]
+  "Health consciousness" [latent]
+  Age -> "Statin therapy"
+  Age -> "Vascular events"
+  "Health consciousness" -> "Statin therapy"
+  "Health consciousness" -> "Vascular events"
+  "Statin therapy" -> "LDL cholesterol" -> "Vascular events"
+}</textarea>
+      <p id="code-help" class="help">Roles are taken from the code as written:
+        <code>[exposure]</code>, <code>[outcome]</code>, <code>[adjusted]</code>,
+        <code>[latent]</code> and <code>[selected]</code>. Nothing is worked out from the graph,
+        and no adjustment set is checked.</p>
+      <p id="code-summary" class="summary" aria-live="polite"></p>
+
+      <div class="controls">
+        <div class="field">
+          <label for="width">Width</label>
+          <select id="width">
+            <option value="single">Single column (85 mm)</option>
+            <option value="1.5" selected>1.5 columns (120 mm)</option>
+            <option value="double">Double column (180 mm)</option>
+            <option value="custom">Other width</option>
+          </select>
+        </div>
+        <div class="field" id="custom-width-field" hidden>
+          <label for="custom-width">Width in millimetres</label>
+          <input id="custom-width" type="number" min="40" max="400" step="1" value="100" inputmode="numeric">
+        </div>
+        <div class="field">
+          <label for="style">Style</label>
+          <select id="style">
+            <option value="publication" selected>Publication</option>
+            <option value="metro">Metro</option>
+            <option value="monochrome">Monochrome</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="direction">Direction</label>
+          <select id="direction">
+            <option value="right" selected>Left to right</option>
+            <option value="down">Top to bottom</option>
+            <option value="left">Right to left</option>
+            <option value="up">Bottom to top</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="draw" type="button" class="primary" disabled>Draw figure</button>
+        <button id="stop" type="button" hidden>Stop</button>
+      </div>
+      <p class="status"><span id="status" role="status" aria-live="polite">Starting R in your browser…</span>
+        <span id="elapsed" aria-hidden="true"></span></p>
+    </section>
+
+    <section class="panel" aria-labelledby="figure-heading">
+      <h2 id="figure-heading">Figure</h2>
+      <div id="problem" class="problem" role="alert" hidden></div>
+      <div id="advice" class="advice" hidden></div>
+      <figure id="preview" hidden>
+        <div class="frame"><img id="figure" alt=""></div>
+        <figcaption id="caption"></figcaption>
+        <p id="outdated" class="outdated" hidden>The code or settings have changed since this figure was drawn.
+          Draw again to bring it up to date.</p>
+      </figure>
+      <p id="placeholder" class="placeholder">The figure appears here once R has loaded.
+        The first visit downloads R and its packages, which takes up to a minute.</p>
+      <ul id="warnings" class="warnings" hidden></ul>
+
+      <div id="downloads" class="downloads" hidden>
+        <h3 id="download-heading">Download</h3>
+        <div class="actions" role="group" aria-labelledby="download-heading">
+          <button type="button" data-format="png">PNG</button>
+          <button type="button" data-format="svg">SVG</button>
+          <button type="button" data-format="pdf">PDF</button>
+          <button type="button" data-format="tiff">TIFF</button>
+        </div>
+        <p class="help">PNG and TIFF have 600 dots per inch. SVG text is set in Noto Sans, with Arial
+          and Helvetica as fallbacks. <span id="pdf-note">The PDF uses Helvetica without embedding it;
+          write the PDF in R if your journal asks for embedded fonts.</span></p>
+        <p id="download-status" class="status" role="status" aria-live="polite"></p>
+      </div>
+
+      <details id="in-r" hidden>
+        <summary>The same figure in R</summary>
+        <pre><code id="r-code"></code></pre>
+      </details>
+    </section>
+  </div>
+
+  <section class="about" aria-labelledby="about-heading">
+    <h2 id="about-heading">About this page</h2>
+    <p><strong>Everything runs in your browser.</strong> R itself runs here, compiled to WebAssembly,
+      and the code you paste is not uploaded anywhere. The page only downloads R and its packages,
+      from webr.r-wasm.org and repo.r-wasm.org.</p>
+    <p>A layout takes a few seconds for a small diagram and can take minutes for one with nine or more
+      variables; R is several times faster on your own computer. To use metrodag there:</p>
+    <pre><code>install.packages("metrodag")</code></pre>
+    <p>R also gives you labels that differ from the variable names, comparisons of adjustment sets,
+      fixed ranks for repeated measures and PDF with embedded fonts. See the
+      <a href="https://hdbt.github.io/metrodag/">documentation</a> and the
+      <a href="https://CRAN.R-project.org/package=metrodag">CRAN page</a>.
+      <span id="versions"></span>
+      The source of this page is at <a href="https://github.com/hdbt/metrodag-web">github.com/hdbt/metrodag-web</a>.</p>
+  </section>
+</main>
+
+<script type="module" src="demo.js"></script>
+<noscript><p class="wrap">This page needs JavaScript and WebAssembly to run R in the browser.</p></noscript>
+</body>
+</html>

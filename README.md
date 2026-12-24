@@ -1,0 +1,243 @@
+# metrodag in the browser
+
+**<https://hdbt.github.io/metrodag-web/>**
+
+Paste DAGitty model code, see the causal diagram drawn by the R package
+[metrodag](https://hdbt.github.io/metrodag/), and download it at a journal
+column width. R runs in the visitor's browser through
+[webR](https://docs.r-wasm.org/webr/latest/); there is no server, and the
+pasted code is not sent anywhere.
+
+To use metrodag in R instead:
+
+```r
+install.packages("metrodag")
+```
+
+## Run it locally
+
+Serve the folder with any static file server and open it:
+
+```sh
+python -m http.server 4391 --bind 127.0.0.1
+```
+
+Then open `http://localhost:4391/`. The page needs the internet for R and its
+packages. Opening `index.html` from disk does not work, because browsers do
+not load JavaScript modules from `file:` addresses.
+
+## How it works
+
+| File | What it does |
+|:--|:--|
+| `index.html`, `demo.css` | The page. |
+| `dagitty-parse.js` | Reads the DAGitty code: variables, arrows and the roles in square brackets. |
+| `demo.js` | Starts R, sends it the graph, shows the figure and the messages, offers the downloads. |
+| `demo.R` | The R functions the page calls: layout, figure, other formats, size advice. |
+| `pkg/` | metrodag 0.3.0 as built for WebAssembly by R-universe. |
+| `tests/` | Tests of the reader against the dagitty package. |
+
+1. `demo.js` loads webR 0.6.1 (R 4.6.0) from `webr.r-wasm.org` and installs
+   igraph, ggplot2, gtable, ragg and svglite from `repo.r-wasm.org`, webR's
+   own package repository. That repository has no metrodag, so the page
+   carries the CRAN release 0.3.0 itself, in `pkg/`: the WebAssembly build
+   that R-universe makes of every CRAN package (`cran.r-universe.dev`). The
+   page stops if the version it finds is not 0.3.0.
+2. The page reads the code itself. The dagitty R package has a WebAssembly
+   build, but it runs DAGitty's JavaScript through the V8 package, which needs
+   a cross-origin isolated page; GitHub Pages cannot send the two HTTP headers
+   for that. `dagitty-parse.js` is an independent reader of the same syntax
+   and contains no DAGitty code.
+3. R gets the variable names, the arrows and the declared roles, builds an
+   igraph, and calls `layout_metro_dag()` and then `metro_dag()` with
+   `exposure`, `outcome`, `adjusted`, `unobserved` and `selected`. They are
+   passed in the order in which dagitty lists them, so the figure is the one
+   that `metro_dag(dagitty::dagitty(code))` draws in R.
+4. `save_metro_dag()` writes a PNG at the chosen width, and that file is the
+   preview. SVG, PDF and TIFF are written when their button is pressed, each
+   checked by metrodag on its own device.
+5. A layout is kept for the session, so changing the width, the style or the
+   roles redraws without laying out again.
+
+### Nothing causal is inferred
+
+Roles come only from the attributes in the code. The page checks no adjustment
+set and derives nothing from the graph. `estimand` and `unadjusted` are never
+set.
+
+### Failing loudly
+
+When a figure does not fit, the page shows the message of `save_metro_dag()`
+and then the size that `diagnose_metro_dag()` suggests, with a button to draw
+at that width. Drawing warnings (a label over an arrow, for example) are
+listed under the figure. A graph that metrodag would refuse from a dagitty
+object is refused in metrodag's own words. Four of those checks live in
+`dagitty-parse.js` (`metrodagRefusal()`), because the page does not go through
+metrodag's dagitty importer: the graph type, bidirected arcs, an empty graph,
+and two roles on one variable. Cycles and self-loops are refused by metrodag
+itself.
+
+### Devices
+
+webR 0.6.1 stops with "function signature mismatch" when a Cairo device draws
+a dashed or dotted circle:
+
+```r
+grDevices::cairo_pdf(tempfile()); grid::grid.circle(gp = grid::gpar(lty = "dashed"))
+```
+
+metrodag draws an unobserved variable as a dashed circle, so every DAG with a
+latent variable would crash `cairo_pdf()`, `svg()`, `png()` and `tiff()`, and
+after such a crash the R session is no longer usable. The page therefore uses
+no Cairo device:
+
+- PNG and TIFF are written by ragg, which `ggsave()` picks when it is installed.
+- SVG is written by svglite, which `save_metro_dag()` picks when it is installed.
+- PDF is written by `pdf()`. `save_metro_dag()` chooses `cairo_pdf()` whenever
+  Cairo is present and has no argument for the device, so `demo.R` sets the
+  private function `.metro_cairo_available()` of metrodag 0.3.0 to return
+  `FALSE`. If a version has no such function, the page does not offer PDF.
+- EPS is not offered: `postscript()` fails with "family 'sans' not included".
+
+## Limits
+
+- **Speed.** Layout is the slow step, and R in the browser ran it 2 to 5
+  times slower than desktop R on the same computer at the same time. The
+  figures below are from 24 December 2026 on a four-core laptop whose
+  processors were fully occupied by other R jobs, with the page in a browser
+  pane that was not on screen, so they are upper bounds. The six gallery DAGs
+  were written as DAGitty code with their labels as names and drawn at 180 mm
+  (the sixth without its ranks, which the code cannot express):
+
+  | Gallery DAG | Variables | Arrows | Layout in the browser | Layout in desktop R | Drawing in the browser |
+  |:--|--:|--:|--:|--:|--:|
+  | 01 alcohol | 7 | 11 | 44 s | not recorded | 28 s |
+  | 02 air pollution | 9 | 13 | 128 s | 24 s | 29 s |
+  | 03 sugary drinks | 9 | 13 | 285 s | 121 s | 18 s |
+  | 04 statin | 11 | 15 | 208 s | 79 s | 25 s |
+  | 05 obesity | 7 | 12 | 52 s | 11 s | 30 s |
+  | 06 longitudinal | 9 | 14 | 74 s | 15 s | 24 s |
+
+  The page's own example (5 variables, 6 arrows) took 3 to 9 s to lay out and
+  10 to 40 s to draw, depending on what else the computer was doing; every
+  further format took 6 to 12 s. A first visit (from an address the browser
+  had not seen, so that nothing was cached) had R started after 16 s, the
+  packages installed after 39 s, R ready after 53 s and the example on screen
+  after 79 s; with the files cached, R was ready after 24 to 40 s. Earlier the same day, with fewer other jobs, the alcohol DAG
+  laid out in 16 s. So a DAG of up to about six variables stays comfortable
+  (well under a minute), seven to nine variables take one to five minutes
+  here, and for anything larger R on the visitor's own computer is the better
+  tool. `diagnose_metro_dag()` draws a figure several times: for the example
+  at 45 mm it took about 45 s after the failed attempt.
+- **Download.** The first visit fetches about 60 MB, going by the sizes of
+  the files: webR's main files (15.5 MB), 28 packages (43 MB, of which stringi
+  is 14 MB) and metrodag (0.5 MB). The parts of base R that webR fetches when
+  they are first used come on top and were not measured. ragg and svglite,
+  which are only there to avoid Cairo, bring 18 MB of the 43 with the packages
+  they need. Browsers keep these files, so later visits start faster.
+- **Names are the labels.** DAGitty code has no separate labels, and metrodag
+  breaks ties in a layout by variable name. The alcohol DAG with its labels as
+  names is therefore laid out differently from the gallery figure, which uses
+  short names and separate labels. Both are drawings of the same graph.
+- **Not available here:** ranks and alignment for repeated measures, a figure
+  height, `estimand`, comparisons, and style options beyond the three presets.
+- **Bidirected arcs** (`A <-> B`) are refused. metrodag can draw them as
+  unobserved common causes (`bidirected = "latent"`), but only when it reads
+  a dagitty object.
+- **DAGitty's old format** (a list of variables, a blank line, then adjacency
+  lists) is not read.
+- **Fonts.** webR carries Noto Sans, which covers Latin, Greek and Cyrillic.
+  Labels with other characters are refused, because they would be drawn as
+  empty boxes. The SVG names Noto Sans with Arial and Helvetica as fallbacks
+  (added by `demo.R`, since svglite names only the font it measured with);
+  where Noto Sans is missing, text keeps its position and width but its
+  letters are slightly stretched. The PDF has Helvetica, not embedded, and
+  takes Western European text only.
+- **Stopping.** R cannot be interrupted on a page without cross-origin
+  isolation. The Stop button closes R and starts it again, which takes as long
+  as a second visit and loses the kept layouts.
+- **Two other sites.** The page depends on `webr.r-wasm.org` and
+  `repo.r-wasm.org` being reachable. The packages from `repo.r-wasm.org` are
+  whatever versions it holds for R 4.6 on the day, so they can change under
+  the page.
+- **Console messages.** While packages download, the browser console fills
+  with "Refused to get unsafe header" errors. They come from webR reading
+  response headers and do no harm.
+
+## What was checked
+
+On 24 December 2026, in the browser pane of the Claude desktop app (Chromium),
+with the folder served by `python -m http.server` and no extra HTTP headers
+(`crossOriginIsolated` was `false`):
+
+- The reader agrees with dagitty 0.3.4 on all 182 test inputs: 126 are read
+  identically and listed in the same order; both refuse 42; the reader alone
+  refuses 14, which are listed in `tests/parser-tests.js` (text after the
+  closing brace, an empty name, DAGitty's old format, and inputs for which
+  dagitty returns an empty graph).
+- For the gallery's alcohol DAG, written as DAGitty code with the labels as
+  variable names, the layout in the browser is identical to the layout in
+  desktop R 4.5.1 with metrodag 0.3.0: every node position and all 118 route
+  segments. The figures differ in the font (Noto Sans in the browser, Arial on
+  that Windows desktop) and in what follows from it: labels sit slightly
+  differently and the PNG is 2 pixels taller.
+- In desktop R, giving metrodag the graph the way the page does produces the
+  same PNG and SVG, byte for byte, as `metro_dag(dagitty::dagitty(code))`, and
+  the same PDF apart from its date.
+- PNG, SVG, PDF and TIFF were taken from the page for the example and for the
+  alcohol DAG, and opened: PNG and TIFF have 600 dpi, the right size in
+  millimetres and the same pixels; the SVG was opened in Chrome on a computer
+  without Noto Sans; the PDF in the browser's PDF viewer.
+- A figure too narrow for its arrows (the example at 45 mm) shows metrodag's
+  message, then "Needs about 50 mm width at these node and line sizes" from
+  `diagnose_metro_dag()`, and draws at 50 mm.
+- Refusals and messages: a syntax error, a bidirected arc, a `digraph`, two
+  roles on one variable, a cycle, a self-loop, a label in Chinese, a Greek
+  label in the PDF.
+- The three styles and the four directions (`"publication"` to the right,
+  `"metro"` down, `"monochrome"` up and to the left), the Stop button, and a
+  screen 375 pixels wide.
+- The six gallery DAGs, as DAGitty code, all draw at 180 mm (times above).
+
+Not checked: Firefox, Safari, a phone, a screen reader, timings on a quiet
+computer, and the browser's save dialog (the pane does not let a test answer
+it, so the files were taken from the page's download links).
+
+## Open points
+
+- Firefox, Safari, phones and screen readers are untested.
+- The timings above are from a busy computer and should be measured again.
+- The PDF depends on a private function of metrodag and has no embedded
+  fonts. An argument or option in metrodag to choose the device would remove
+  the dependency.
+- The Cairo crash has not been reported to webR. Once it is fixed, ragg and
+  svglite can go, the download shrinks by 18 MB, and `cairo_pdf()` embeds
+  fonts.
+
+## Updating to a new metrodag release
+
+1. Download the new build from
+   `https://cran.r-universe.dev/bin/emscripten/contrib/4.6/metrodag_<version>.tgz`
+   into `pkg/` and remove the old one. Use the folder for the R version of the
+   webR release in `demo.js` if that has changed.
+2. Change the version and the file name in `METRODAG` at the top of `demo.js`.
+3. Check that `demo.R` still finds `.metro_cairo_available()`, or that
+   metrodag now offers another way to write PDF without Cairo.
+4. Draw the example and one DAG with a latent variable, and download every
+   format.
+
+## Tests
+
+```sh
+deno run --allow-read tests/parser-tests.js
+```
+
+or open `tests/index.html` from the local server. `tests/make-reference.R`
+rebuilds `tests/dagitty-reference.json` from `tests/probes.json` in desktop R
+with the dagitty package.
+
+## Licence
+
+MIT, as metrodag itself; see `LICENSE`. `pkg/` holds metrodag, also MIT. webR
+and the other R packages are downloaded by the visitor's browser from their
+own sites and are not part of this repository.
