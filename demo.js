@@ -222,15 +222,17 @@ async function startR(restarted = false) {
     await instance.evalRVoid(`webr::install(c(${PACKAGES.map((name) => JSON.stringify(name)).join(', ')}))`, quiet);
     if (mine !== generation) return;
     setStatus(`Downloading metrodag ${METRODAG.version}…`, true);
-    await instance.evalRVoid(`local({
+    // Run like this, webR prints an R error and carries on. So R hands back
+    // the version it finds, or the error, and the check is made here.
+    const found = await instance.evalRString(`local(tryCatch({
       archive <- tempfile(fileext = ".tgz")
       utils::download.file(${JSON.stringify(METRODAG.url)}, archive, quiet = TRUE)
       utils::untar(archive, exdir = .libPaths()[1], tar = "internal")
-      found <- as.character(utils::packageVersion("metrodag"))
-      if (found != ${JSON.stringify(METRODAG.version)})
-        stop("Expected metrodag ${METRODAG.version} and found ", found, ".")
-    })`, quiet);
+      as.character(utils::packageVersion("metrodag"))
+    }, error = function(e) paste("error:", conditionMessage(e))))`, quiet);
     if (mine !== generation) return;
+    if (found.startsWith('error:')) throw new Error(`metrodag ${METRODAG.version} could not be installed (${found.slice(7)}).`);
+    if (found !== METRODAG.version) throw new Error(`Expected metrodag ${METRODAG.version} and found ${found}.`);
     mark('packages');
     setStatus('Loading metrodag…', true);
     const source = await fetch(new URL('./demo.R', import.meta.url));
