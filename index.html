@@ -23,15 +23,15 @@
 
 <main class="wrap">
   <h1>Draw a DAGitty model as a journal figure</h1>
-  <p class="lead">Paste the model code from <a href="https://dagitty.net/">dagitty.net</a>.
-    The R package <a href="https://hdbt.github.io/metrodag/">metrodag</a> lays the diagram out,
+  <p class="lead">Paste the model code from <a href="https://dagitty.net/">dagitty.net</a>,
+    or put the model together below it. The R package <a href="https://hdbt.github.io/metrodag/">metrodag</a> lays the diagram out,
     checks that every arrow and label fits the column width you choose, and gives you the file.</p>
 
   <div class="columns">
     <section class="panel" aria-labelledby="input-heading">
       <h2 id="input-heading">Model</h2>
       <label for="code">DAGitty model code</label>
-      <textarea id="code" rows="15" spellcheck="false" autocomplete="off" autocapitalize="off"
+      <textarea id="code" rows="12" spellcheck="false" autocomplete="off" autocapitalize="off"
         aria-describedby="code-help code-summary">dag {
   "Statin therapy" [exposure]
   "Vascular events" [outcome]
@@ -48,6 +48,36 @@
         <code>[latent]</code> and <code>[selected]</code>. Nothing is worked out from the graph,
         and no adjustment set is checked.</p>
       <p id="code-summary" class="summary" aria-live="polite"></p>
+
+      <section id="builder" class="builder" aria-labelledby="builder-heading">
+        <h3 id="builder-heading">Variables and arrows</h3>
+        <p class="help">Change the model here or in the code above; each follows the other.</p>
+        <p id="builder-off" class="summary bad" hidden></p>
+        <div id="builder-on">
+          <ul id="variables" class="rows" aria-label="Variables"></ul>
+          <form id="add-variable" class="adder">
+            <div class="field">
+              <label for="variable-name">New variable</label>
+              <input id="variable-name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </div>
+            <button type="submit">Add variable</button>
+          </form>
+          <ul id="arrows" class="rows" aria-label="Arrows"></ul>
+          <form id="add-arrow" class="adder">
+            <div class="field">
+              <label for="arrow-from">Arrow from</label>
+              <select id="arrow-from"></select>
+            </div>
+            <div class="field">
+              <label for="arrow-to">to</label>
+              <select id="arrow-to"></select>
+            </div>
+            <button type="submit">Add arrow</button>
+          </form>
+          <p id="builder-message" class="summary bad" role="alert"></p>
+          <p class="clear"><button id="clear-model" type="button" class="small">Remove everything</button></p>
+        </div>
+      </section>
 
       <div class="controls">
         <div class="field">
@@ -82,12 +112,14 @@
         </div>
       </div>
 
-      <div class="actions">
-        <button id="draw" type="button" class="primary" disabled>Draw figure</button>
-        <button id="stop" type="button" hidden>Stop</button>
+      <div class="drawbar">
+        <div class="actions">
+          <button id="draw" type="button" class="primary" disabled>Draw figure</button>
+          <button id="stop" type="button" hidden>Stop</button>
+        </div>
+        <p class="status"><span id="status" role="status" aria-live="polite">Starting R in your browser…</span>
+          <span id="elapsed" aria-hidden="true"></span></p>
       </div>
-      <p class="status"><span id="status" role="status" aria-live="polite">Starting R in your browser…</span>
-        <span id="elapsed" aria-hidden="true"></span></p>
     </section>
 
     <section class="panel" aria-labelledby="figure-heading">

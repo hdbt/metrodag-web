@@ -1,6 +1,7 @@
 // Checks the page in a real browser: R starts, the example is drawn, every
-// download is a file of its kind, and a width that is too narrow gets
-// metrodag's message and a suggested size that then works.
+// download is a file of its kind, a width that is too narrow gets metrodag's
+// message and a suggested size that then works, and a model put together
+// with the lists under the code box is written as code and drawn.
 //
 // Run with Deno from the repository root:
 //   deno run --allow-all tests/page-check.js
@@ -285,6 +286,57 @@ function clickAdvice() {
   document.querySelector('#advice button').click();
 }
 
+// Puts a model together with the lists under the code box, the way a person
+// would with clicks, and says what the page then holds.
+function buildWithForm() {
+  const $ = (id) => document.getElementById(id);
+  const labelled = (selector, label) =>
+    [...document.querySelectorAll(selector)].find((node) => node.getAttribute('aria-label') === label);
+  const addVariable = (name) => {
+    $('variable-name').value = name;
+    $('add-variable').requestSubmit();
+  };
+  const setRole = (name, role) => {
+    const menu = labelled('#variables select', `Role of ${name}`);
+    menu.value = role;
+    menu.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const addArrow = (from, to) => {
+    $('arrow-from').value = from;
+    $('arrow-to').value = to;
+    $('add-arrow').requestSubmit();
+  };
+  window.confirm = () => true;   // "Remove everything" asks first
+  $('clear-model').click();
+  const emptied = $('code').value === '';
+  for (const name of ['Smoking', 'Tar in the lungs', 'Lung cancer', 'Genotype', 'Mistake']) addVariable(name);
+  setRole('Smoking', 'exposure');
+  setRole('Lung cancer', 'outcome');
+  setRole('Genotype', 'unobserved');
+  addArrow('Smoking', 'Tar in the lungs');
+  addArrow('Tar in the lungs', 'Lung cancer');
+  addArrow('Genotype', 'Smoking');
+  addArrow('Genotype', 'Lung cancer');
+  addArrow('Mistake', 'Smoking');
+  addArrow('Genotype', 'Genotype');
+  const refused = $('builder-message').textContent;
+  labelled('#variables button', 'Remove Mistake').click();
+  return {
+    emptied,
+    refused,
+    code: $('code').value,
+    summary: $('code-summary').textContent,
+    rows: [...document.querySelectorAll('#variables .name, #arrows .name')].map((node) => node.textContent),
+  };
+}
+
+function drawAtPreset(width) {
+  const menu = document.getElementById('width');
+  menu.value = width;
+  menu.dispatchEvent(new Event('change', { bubbles: true }));
+  document.getElementById('draw').click();
+}
+
 function rMessages() {
   return (window.metrodagDemoLog ?? []).join('\n');
 }
@@ -415,6 +467,24 @@ async function check(pageUrl, expected) {
           `At the suggested ${suggested} mm no figure was drawn. ${oneLine(state.problem)}`);
       }
     }
+
+    // 4. A model put together with the lists: the code that results, and
+    // its figure.
+    const built = await inPage(buildWithForm);
+    const model = ['dag {', '  Smoking [exposure]', '  "Tar in the lungs"', '  "Lung cancer" [outcome]', '  Genotype [latent]',
+      '  Smoking -> "Tar in the lungs"', '  "Tar in the lungs" -> "Lung cancer"', '  Genotype -> Smoking',
+      '  Genotype -> "Lung cancer"', '}'].join('\n');
+    expect(built.emptied && built.code === model,
+      `The lists write the model as code: ${oneLine(built.summary)}`,
+      `The lists should have written ${oneLine(model)} and the code box holds ${oneLine(built.code) || '(nothing)'}`);
+    expect(built.rows.length === 8 && /two different variables/.test(built.refused),
+      `They show 4 variables and 4 arrows, and refuse an arrow from a variable to itself: ${oneLine(built.refused)}`,
+      `They show ${built.rows.length} rows (${built.rows.join(' | ')}) and answered an arrow to itself with: ${oneLine(built.refused) || '(nothing)'}`);
+    await inPage(drawAtPreset, '1.5');
+    state = await until('drawing the model from the lists', LIMIT.draw, settled);
+    expect(Boolean(state.figure) && !state.problem && state.figure.caption.startsWith(`${EXAMPLE_MM} ×`),
+      `That model is drawn. ${state.figure?.caption ?? ''}`,
+      `That model was not drawn. ${oneLine(state.problem)}`);
   } catch (error) {
     bad(error.message);
   } finally {

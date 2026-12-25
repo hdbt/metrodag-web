@@ -2,6 +2,7 @@
 // (webR, in a web worker) lay the diagram out and write the figure.
 
 import { parseDagitty, metrodagRefusal, inDagittyOrder, DagittySyntaxError, ROLES } from './dagitty-parse.js';
+import { emptyGraph, roleOf, withVariable, withoutVariable, withRole, withArrow, withoutArrow, codeFor } from './model-edit.js';
 
 const WEBR_VERSION = '0.6.1';
 const WEBR_MODULE = `https://webr.r-wasm.org/v${WEBR_VERSION}/webr.mjs`;
@@ -31,6 +32,10 @@ const el = {
   warnings: $('warnings'),
   downloads: $('downloads'), downloadStatus: $('download-status'), pdfNote: $('pdf-note'), inR: $('in-r'),
   rCode: $('r-code'), versions: $('versions'),
+  builderOff: $('builder-off'), builderOn: $('builder-on'), builderMessage: $('builder-message'),
+  variables: $('variables'), addVariable: $('add-variable'), variableName: $('variable-name'),
+  arrows: $('arrows'), addArrow: $('add-arrow'), arrowFrom: $('arrow-from'), arrowTo: $('arrow-to'),
+  clearModel: $('clear-model'),
 };
 
 let webR = null;
@@ -96,7 +101,7 @@ function describe(graph) {
 function readForm() {
   const form = { code: el.code.value, style: el.style.value, direction: el.direction.value };
   if (!form.code.trim()) {
-    form.problem = 'Paste DAGitty model code, such as: dag { A -> B }';
+    form.problem = 'Paste DAGitty model code, such as dag { A -> B }, or add variables below.';
     return form;
   }
   try {
@@ -129,6 +134,135 @@ function showSummary() {
   el.summary.classList.toggle('bad', Boolean(form.problem));
   if (!form.graph) el.summary.textContent = form.problem;
   else el.summary.textContent = [describe(form.graph), ...form.graph.notes, form.problem ?? ''].join(' ').trim();
+}
+
+// ---- the form -------------------------------------------------------------
+// The model as lists of variables and arrows. The code box stays the one
+// place where the model is kept: the lists show what is read from it, and a
+// change made in them is written back as code.
+
+// The graph in the code box, or why the lists cannot show it.
+function formGraph() {
+  if (!el.code.value.trim()) return { graph: emptyGraph() };
+  let graph;
+  try {
+    graph = parseDagitty(el.code.value);
+  } catch (error) {
+    if (!(error instanceof DagittySyntaxError)) throw error;
+    return { off: 'These lists follow the code again once it can be read.' };
+  }
+  if (graph.nodes.length && metrodagRefusal(graph))
+    return { off: 'These lists show directed arrows and one role for each variable only. Change the code above.' };
+  return { graph };
+}
+
+const keyOf = (...parts) => JSON.stringify(parts);
+
+function focusKey(key) {
+  const target = [...el.builderOn.querySelectorAll('[data-key]')].find((node) => node.dataset.key === key);
+  target?.focus();
+  return Boolean(target);
+}
+
+// Makes one change to the model: `edit` takes the graph and returns the new
+// one. Afterwards the control called `focus` has the keyboard, or `otherwise`
+// if that control is gone.
+function change(edit, focus = null, otherwise = null) {
+  const { graph } = formGraph();
+  if (!graph) return false;
+  let code;
+  try {
+    code = codeFor(edit(graph));
+  } catch (error) {
+    el.builderMessage.textContent = error.message;
+    return false;
+  }
+  el.builderMessage.textContent = '';
+  clearTimeout(pending);
+  el.code.value = code;
+  untouched = false;
+  markOutdated();
+  showSummary();
+  renderForm();
+  if (!(focus && focusKey(focus))) otherwise?.focus();
+  return true;
+}
+
+function row(text, ...controls) {
+  const item = document.createElement('li');
+  const name = document.createElement('span');
+  name.className = 'name';
+  name.textContent = text;
+  const tools = document.createElement('span');
+  tools.className = 'tools';
+  tools.append(...controls);
+  item.append(name, tools);
+  return item;
+}
+
+function emptyRow(text) {
+  const item = document.createElement('li');
+  item.className = 'none';
+  item.textContent = text;
+  return item;
+}
+
+function removeButton(label, key, onClick) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'small';
+  button.textContent = 'Remove';
+  button.setAttribute('aria-label', label);
+  button.dataset.key = key;
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+// The key of the row that takes the place of row `index` when it is removed.
+const neighbour = (keys, index) => keys[index + 1] ?? keys[index - 1] ?? null;
+
+function renderForm() {
+  const focused = document.activeElement?.dataset?.key;
+  const { graph, off } = formGraph();
+  el.builderOff.textContent = off ?? '';
+  el.builderOff.hidden = !off;
+  el.builderOn.hidden = Boolean(off);
+  if (off) return;
+
+  const variableKeys = graph.nodes.map((name) => keyOf('remove', name));
+  el.variables.replaceChildren(...graph.nodes.map((name, index) => {
+    const role = document.createElement('select');
+    role.setAttribute('aria-label', `Role of ${name}`);
+    role.dataset.key = keyOf('role', name);
+    role.add(new Option('No role', ''));
+    for (const each of ROLES) role.add(new Option(ROLE_WORDS[each], each));
+    role.value = roleOf(graph, name);
+    role.addEventListener('change', () => change((now) => withRole(now, name, role.value), role.dataset.key));
+    const remove = removeButton(`Remove ${name}`, variableKeys[index],
+      () => change((now) => withoutVariable(now, name), neighbour(variableKeys, index), el.variableName));
+    return row(name, role, remove);
+  }));
+  if (!graph.nodes.length) el.variables.append(emptyRow('No variables yet.'));
+
+  const arrowKeys = graph.edges.map(({ from, to }) => keyOf('remove', from, to));
+  el.arrows.replaceChildren(...graph.edges.map(({ from, to }, index) => {
+    const remove = removeButton(`Remove the arrow from ${from} to ${to}`, arrowKeys[index],
+      () => change((now) => withoutArrow(now, from, to), neighbour(arrowKeys, index), el.arrowFrom));
+    return row(`${from} \u2192 ${to}`, remove);
+  }));
+  if (!graph.edges.length) el.arrows.append(emptyRow('No arrows yet.'));
+
+  // The two menus keep what was chosen, as long as that variable is there.
+  const few = graph.nodes.length < 2;
+  [el.arrowFrom, el.arrowTo].forEach((menu, place) => {
+    const chosen = graph.nodes.includes(menu.value) ? menu.value : graph.nodes[place] ?? '';
+    menu.replaceChildren(...graph.nodes.map((name) => new Option(name, name)));
+    menu.value = chosen;
+    menu.disabled = few;
+  });
+  el.addArrow.querySelector('button').disabled = few;
+  el.clearModel.disabled = !graph.nodes.length;
+  if (focused) focusKey(focused);
 }
 
 // R code that draws the same figure from the same DAGitty code.
@@ -486,8 +620,25 @@ let pending = null;
 el.code.addEventListener('input', () => {
   untouched = false;
   markOutdated();
+  el.builderMessage.textContent = '';
   clearTimeout(pending);
-  pending = setTimeout(showSummary, 250);
+  pending = setTimeout(() => {
+    showSummary();
+    renderForm();
+  }, 250);
+});
+el.addVariable.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (change((now) => withVariable(now, el.variableName.value))) el.variableName.value = '';
+  el.variableName.focus();
+});
+el.addArrow.addEventListener('submit', (event) => {
+  event.preventDefault();
+  change((now) => withArrow(now, el.arrowFrom.value, el.arrowTo.value));
+});
+el.clearModel.addEventListener('click', () => {
+  // The code box cannot bring back what a script has removed from it.
+  if (window.confirm('Remove all variables and arrows?')) change(() => emptyGraph(), null, el.variableName);
 });
 el.width.addEventListener('change', () => {
   el.customField.hidden = el.width.value !== 'custom';
@@ -518,5 +669,6 @@ window.addEventListener('resize', showCaption);
 window.metrodagDemo = { get webR() { return webR; }, timings };
 
 showSummary();
+renderForm();
 refreshButtons();
 startR();

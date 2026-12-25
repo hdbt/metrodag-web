@@ -56,7 +56,7 @@ h3 { font-size: 1rem; margin: 1.25rem 0 0.5rem; }
 
 label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 0.25rem; }
 
-textarea, select, input[type="number"] {
+textarea, select, input[type="number"], input[type="text"] {
   width: 100%;
   font: inherit;
   color: inherit;
@@ -92,7 +92,44 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
   margin-top: 1rem;
 }
 
+/* The form that shows the model as lists of variables and arrows. */
+.builder { margin-top: 1.25rem; border-top: 1px solid var(--line); }
+.rows { list-style: none; margin: 0.6rem 0 0; padding: 0; }
+.rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.rows li.none { color: var(--soft); font-size: 0.875rem; border-bottom: 0; }
+/* A name keeps its longest word whole: where that does not fit beside the
+   controls, they move to a line of their own. */
+.rows .name { flex: 1 1 5rem; max-width: 100%; overflow-wrap: break-word; }
+.rows .tools { display: flex; flex: 0 0 auto; align-items: center; gap: 0.5rem; margin-left: auto; }
+.rows select { width: 7rem; font-size: 0.9rem; padding: 0.25rem 0.4rem; }
+button.small { font-weight: 400; font-size: 0.875rem; padding: 0.25rem 0.6rem; }
+.adder { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; margin-top: 0.6rem; }
+.adder .field { flex: 1 1 7rem; min-width: 0; }
+.adder button { flex: 0 0 auto; }
+.clear { margin: 0.75rem 0 0; text-align: right; }
+
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+
+/* The button that draws stays in view while the model above it is long. */
+html { scroll-padding-bottom: 7rem; }
+.drawbar {
+  position: sticky;
+  bottom: 0;
+  margin: 1rem -1rem -1rem;
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 6px 6px;
+}
+.drawbar .actions { margin-top: 0; }
+.drawbar .status { margin-top: 0.4rem; }
 button {
   font: inherit;
   font-weight: 600;

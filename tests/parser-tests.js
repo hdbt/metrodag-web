@@ -5,12 +5,15 @@
 // (made by tests/make-reference.R). The reader must return the same
 // variables, arrows and roles, and must refuse what dagitty refuses.
 // Part 2 checks the reader's own messages and the checks made for metrodag.
+// Part 3 checks the writer and the changes the form makes (model-edit.js):
+// every plain DAG among the inputs must read back the same after writing.
 //
 // Run with Deno from the repository root:
 //   deno run --allow-read tests/parser-tests.js
 // or open tests/index.html from a local server.
 
-import { parseDagitty, metrodagRefusal, inDagittyOrder, DagittySyntaxError, ROLES } from '../dagitty-parse.js';
+import { parseDagitty, writeDagitty, metrodagRefusal, inDagittyOrder, DagittySyntaxError, ROLES } from '../dagitty-parse.js';
+import { emptyGraph, roleOf, withVariable, withoutVariable, withRole, withArrow, withoutArrow, codeFor } from '../model-edit.js';
 
 // Inputs that dagitty accepts and this reader refuses, on purpose.
 const STRICTER = new Map([
@@ -158,6 +161,72 @@ export async function runTests() {
   check(/disjoint/.test(refusal('dag { A [latent] A [adjusted] }') ?? ''), 'roles given in two statements are refused');
   // Cycles and self-loops are metrodag's to refuse.
   check(refusal('dag { A -> B -> A }') === null && refusal('dag { A -> A }') === null, 'cycles are left to metrodag');
+
+  // Part 3: writing code, and the changes the form makes.
+  const inOrder = (graph) => JSON.stringify([graph.nodes, graph.edges.map(({ from, to }) => [from, to]),
+    ...ROLES.map((role) => graph.roles[role])]);
+  let written = 0;
+  for (const { code } of reference.results) {
+    const { graph } = attempt(code);
+    if (!graph || !graph.nodes.length || metrodagRefusal(graph)) continue;
+    written++;
+    const label = `writing ${JSON.stringify(code)}`;
+    const text = writeDagitty(graph);
+    const back = attempt(text);
+    check(Boolean(back.graph), label, `the written code is refused: ${back.error?.message}\n${text}`);
+    if (!back.graph) continue;
+    check(inOrder(back.graph) === inOrder(graph), label, `read back as ${inOrder(back.graph)} from ${inOrder(graph)}`);
+    check(writeDagitty(back.graph) === text, `${label} twice`, 'the second writing differs from the first');
+    check(codeFor(graph) === text, `${label} with codeFor()`);
+  }
+  check(written > 80, 'inputs that could be written', String(written));
+
+  // What the reader has no use for is kept, in the place DAGitty gives it.
+  const fromSite = 'dag {\nbb="0,0,1,1"\nA [exposure,pos="0.1,0.2"]\n"B c" [pos="0.3,0.4",outcome]\nU [latent]\nA -> "B c" [pos="0.5,0.5"]\nU -> A\n}';
+  const kept = 'dag {\n  bb="0,0,1,1"\n  A [exposure,pos="0.1,0.2"]\n  "B c" [outcome,pos="0.3,0.4"]\n  U [latent]\n  A -> "B c"\n  U -> A\n}';
+  check(writeDagitty(parseDagitty(fromSite)) === kept, 'positions and settings are kept', writeDagitty(parseDagitty(fromSite)));
+
+  const throws = (run) => {
+    try {
+      run();
+      return '';
+    } catch (error) {
+      return error.message;
+    }
+  };
+  let model = emptyGraph();
+  check(codeFor(model) === '', 'no code for a model without variables');
+  for (const name of ['Smoking', ' Tar in lungs ', 'Cancer', '7', 'a"b']) model = withVariable(model, name);
+  model = withArrow(model, 'Smoking', 'Tar in lungs');
+  model = withArrow(model, 'Tar in lungs', 'Cancer');
+  model = withArrow(model, '7', 'a"b');
+  model = withRole(model, 'Cancer', 'outcome');
+  model = withRole(model, 'Smoking', 'outcome');
+  model = withRole(model, 'Smoking', 'exposure');
+  model = withRole(model, '7', 'unobserved');
+  const built = 'dag {\n  Smoking [exposure]\n  "Tar in lungs"\n  Cancer [outcome]\n  7 [latent]\n  "a\\"b"\n' +
+    '  Smoking -> "Tar in lungs"\n  "Tar in lungs" -> Cancer\n  7 -> "a\\"b"\n}';
+  check(codeFor(model) === built, 'a model built step by step', codeFor(model));
+  check(roleOf(model, 'Smoking') === 'exposure' && roleOf(model, 'Tar in lungs') === '', 'one role for a variable');
+  check(inOrder(parseDagitty(codeFor(model))) === inOrder(model), 'the built model reads back the same');
+  const smaller = withoutArrow(withoutVariable(withRole(model, '7', ''), 'Tar in lungs'), '7', 'a"b');
+  check(codeFor(smaller) === 'dag {\n  Smoking [exposure]\n  Cancer [outcome]\n  7\n  "a\\"b"\n}',
+    'removing a variable removes its arrows', codeFor(smaller));
+  check(codeFor(model) === built, 'a change leaves the graph it started from alone');
+  const moved = withRole(withArrow(parseDagitty(fromSite), 'U', 'B c'), 'U', 'adjusted');
+  check(codeFor(moved) === kept.replace('U [latent]', 'U [adjusted]').replace('\n}', '\n  U -> "B c"\n}'),
+    'a change keeps positions and settings', codeFor(moved));
+
+  check(/name/.test(throws(() => withVariable(model, '   '))), 'an empty name is refused');
+  check(/already/.test(throws(() => withVariable(model, 'Cancer'))), 'a second variable of the same name is refused');
+  check(/"graph" or "node"/.test(throws(() => withVariable(model, 'graph'))), 'the name graph is refused');
+  check(/tab/.test(throws(() => withVariable(model, 'a\tb'))), 'a tab in a name is refused');
+  check(/cannot be written/.test(throws(() => codeFor(withVariable(model, 'ends with \\')))), 'a name that cannot be quoted is refused');
+  check(/different/.test(throws(() => withArrow(model, 'Cancer', 'Cancer'))), 'an arrow to the same variable is refused');
+  check(/already/.test(throws(() => withArrow(model, 'Smoking', 'Tar in lungs'))), 'the same arrow twice is refused');
+  check(/Choose/.test(throws(() => withArrow(model, 'Smoking', 'Nobody'))), 'an arrow to an unknown variable is refused');
+  check(throws(() => withArrow(model, 'Cancer', 'Smoking')) === '', 'an arrow that closes a cycle is left to metrodag');
+  check(/no role/.test(throws(() => withRole(model, 'Cancer', 'confounder'))), 'an unknown role is refused');
 
   return { checks, failures, same, inputs: reference.results.length, dagitty: reference.dagitty, stricter: STRICTER.size };
 }

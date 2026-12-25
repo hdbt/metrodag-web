@@ -1,5 +1,6 @@
 // Reads DAGitty model code, the "dag { ... }" text that dagitty.net shows
-// under "Model code" and that dagitty::dagitty() takes in R.
+// under "Model code" and that dagitty::dagitty() takes in R, and writes it
+// (writeDagitty(), at the end).
 //
 // This is an independent reader written for the metrodag browser demo. It
 // contains no DAGitty code. It follows the syntax as dagitty 0.3-4 accepts
@@ -7,7 +8,8 @@
 // inputs in tests/parser-tests.js.
 //
 // It only reads what the code says: variables, arrows and the roles written
-// in square brackets. It derives nothing from the graph.
+// in square brackets. It derives nothing from the graph. What it has no use
+// for, such as pos="0,1", it keeps, so that writing a graph loses nothing.
 
 export class DagittySyntaxError extends Error {
   constructor(message, index, line, column) {
@@ -42,6 +44,8 @@ class Reader {
     this.text = text;
     this.pos = 0;
     this.nodes = new Map();
+    this.extras = new Map();      // attributes of a variable that are no role
+    this.settings = new Map();    // settings of the whole graph, such as bb
     this.directed = new Map();
     this.bidirected = new Map();
     this.other = new Map();
@@ -152,13 +156,19 @@ class Reader {
   declare(id, scope, attributes = []) {
     if (RESERVED.includes(id.name))
       this.fail('DAGitty does not let a variable be named "graph" or "node".', id.index);
-    if (!this.nodes.has(id.name)) this.nodes.set(id.name, new Set());
+    if (!this.nodes.has(id.name)) {
+      this.nodes.set(id.name, new Set());
+      this.extras.set(id.name, new Map());
+    }
     scope.add(id.name);
-    for (const { key } of attributes) {
+    for (const { key, value } of attributes) {
       const role = ROLE_KEYS[key];
       if (role) {
         this.nodes.get(id.name).add(role);
-      } else if (ROLE_KEYS[key.toLowerCase()]) {
+        continue;
+      }
+      this.extras.get(id.name).set(key, value);
+      if (ROLE_KEYS[key.toLowerCase()]) {
         this.notes.push(`${JSON.stringify(key)} on ${id.name} is ignored: DAGitty attributes are lower case, so write ${key.toLowerCase()}.`);
       }
     }
@@ -224,7 +234,9 @@ class Reader {
       // A setting of the whole graph, such as bb="0,0,1,1".
       this.pos++;
       this.skipBlank();
-      if (!this.readName()) this.failUnexpected('a value');
+      const value = this.readName();
+      if (!value) this.failUnexpected('a value');
+      this.settings.set(left.id.name, value.name);
       return;
     }
     const attributes = this.char === '[' ? this.readAttributes() : null;
@@ -305,6 +317,9 @@ class Reader {
       bidirected: [...this.bidirected.values()],
       other: [...this.other.values()],
       roles,
+      settings: [...this.settings].map(([key, value]) => ({ key, value })),
+      attributes: new Map(names.map((node) =>
+        [node, [...this.extras.get(node)].map(([key, value]) => ({ key, value }))])),
       notes: this.notes,
     };
   }
@@ -312,7 +327,9 @@ class Reader {
 
 // Returns { type, name, nodes, edges: [{from, to}], bidirected: [{a, b}],
 // other: [{from, to, operator}], roles: {exposure, outcome, adjusted,
-// unobserved, selected}, notes }, or throws a DagittySyntaxError.
+// unobserved, selected}, settings: [{key, value}], attributes: a Map from a
+// variable to its [{key, value}] that are no role, notes }, or throws a
+// DagittySyntaxError.
 export function parseDagitty(text) {
   return new Reader(String(text)).readGraph();
 }
@@ -368,4 +385,27 @@ export function metrodagRefusal(graph) {
     }
   }
   return null;
+}
+
+// The word DAGitty itself writes for each role.
+const ROLE_WRITTEN = {
+  exposure: 'exposure', outcome: 'outcome', adjusted: 'adjusted', unobserved: 'latent', selected: 'selected',
+};
+
+// Model code for a graph with directed arrows only, as parseDagitty() returns
+// it: the settings of the graph, then one variable on each line with its role
+// and its other attributes, then one arrow on each line. Attributes of arrows
+// are not kept by the reader and so are not written.
+export function writeDagitty(graph) {
+  const pair = ({ key, value }) => (value === null ? written(key) : `${written(key)}=${written(value)}`);
+  const lines = (graph.settings ?? []).map(pair);
+  for (const node of graph.nodes) {
+    const inBrackets = [
+      ...ROLES.filter((role) => graph.roles[role].includes(node)).map((role) => ROLE_WRITTEN[role]),
+      ...(graph.attributes?.get(node) ?? []).map(pair),
+    ];
+    lines.push(inBrackets.length ? `${written(node)} [${inBrackets.join(',')}]` : written(node));
+  }
+  for (const { from, to } of graph.edges) lines.push(`${written(from)} -> ${written(to)}`);
+  return ['dag {', ...lines.map((line) => `  ${line}`), '}'].join('\n');
 }

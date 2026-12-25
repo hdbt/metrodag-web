@@ -2,7 +2,8 @@
 
 **<https://hdbt.github.io/metrodag-web/>**
 
-Paste DAGitty model code, see the causal diagram drawn by the R package
+Paste DAGitty model code, or put the model together from lists of variables
+and arrows, see the causal diagram drawn by the R package
 [metrodag](https://hdbt.github.io/metrodag/), and download it at a journal
 column width. R runs in the visitor's browser through
 [webR](https://docs.r-wasm.org/webr/latest/); there is no server, and the
@@ -31,7 +32,8 @@ not load JavaScript modules from `file:` addresses.
 | File | What it does |
 |:--|:--|
 | `index.html`, `demo.css` | The page. |
-| `dagitty-parse.js` | Reads the DAGitty code: variables, arrows and the roles in square brackets. |
+| `dagitty-parse.js` | Reads the DAGitty code: variables, arrows and the roles in square brackets. Also writes it. |
+| `model-edit.js` | The changes the lists under the code box make: a variable, a role, an arrow. |
 | `demo.js` | Starts R, sends it the graph, shows the figure and the messages, offers the downloads. |
 | `demo.R` | The R functions the page calls: layout, figure, other formats, size advice. |
 | `pkg/` | metrodag 0.3.0 as built for WebAssembly by R-universe. |
@@ -50,22 +52,33 @@ not load JavaScript modules from `file:` addresses.
    a cross-origin isolated page; GitHub Pages cannot send the two HTTP headers
    for that. `dagitty-parse.js` is an independent reader of the same syntax
    and contains no DAGitty code.
-3. R gets the variable names, the arrows and the declared roles, builds an
+3. The lists under the code box show what the reader found, and the code box
+   stays the one place where the model is kept. A change made in the lists
+   is applied to the graph that was read, written back as code and read once
+   more before it replaces the code, so the lists never hold anything the
+   code does not. The code they write has one variable or arrow on each
+   line. Positions (`pos`) and settings of the graph (`bb`) from dagitty.net
+   are kept; attributes of arrows are not. The lists are off while the code
+   cannot be read, or holds what they cannot show: another graph type, an
+   undirected or bidirected edge, two roles on one variable.
+4. R gets the variable names, the arrows and the declared roles, builds an
    igraph, and calls `layout_metro_dag()` and then `metro_dag()` with
    `exposure`, `outcome`, `adjusted`, `unobserved` and `selected`. They are
    passed in the order in which dagitty lists them, so the figure is the one
    that `metro_dag(dagitty::dagitty(code))` draws in R.
-4. `save_metro_dag()` writes a PNG at the chosen width, and that file is the
+5. `save_metro_dag()` writes a PNG at the chosen width, and that file is the
    preview. SVG, PDF and TIFF are written when their button is pressed, each
    checked by metrodag on its own device.
-5. A layout is kept for the session, so changing the width, the style or the
+6. A layout is kept for the session, so changing the width, the style or the
    roles redraws without laying out again.
 
 ### Nothing causal is inferred
 
-Roles come only from the attributes in the code. The page checks no adjustment
-set and derives nothing from the graph. `estimand` and `unadjusted` are never
-set.
+Roles come only from the attributes in the code, whether they were typed or
+chosen in the lists. The page checks no adjustment set and derives nothing
+from the graph. `estimand` and `unadjusted` are never set. The lists do not
+look for cycles either: an arrow that closes one is written like any other,
+and metrodag refuses the graph in its own words when it is drawn.
 
 ### Failing loudly
 
@@ -139,6 +152,11 @@ no Cairo device:
   they are first used come on top and were not measured. ragg and svglite,
   which are only there to avoid Cairo, bring 18 MB of the 43 with the packages
   they need. Browsers keep these files, so later visits start faster.
+- **No drawing by hand.** The lists add and remove variables and arrows;
+  nothing is dragged, and the figure cannot be clicked. A change of an arrow
+  needs a new layout when the figure is drawn again, which is the slow step,
+  and metrodag may then arrange the whole diagram differently. A change of a
+  role keeps the layout.
 - **Names are the labels.** DAGitty code has no separate labels, and metrodag
   breaks ties in a layout by variable name. The alcohol DAG with its labels as
   names is therefore laid out differently from the gallery figure, which uses
@@ -202,13 +220,20 @@ again on every change and every week; see [Automation](#automation).
 - Refusals and messages: a syntax error, a bidirected arc, a `digraph`, two
   roles on one variable, a cycle, a self-loop, a label in Chinese, a Greek
   label in the PDF.
+- The lists, by hand at 432 and 1280 pixels: adding a variable with Enter,
+  choosing a role, adding and removing arrows, removing a variable with its
+  arrows, the refusals (no name, a name twice, `graph`, an arrow twice or to
+  itself), where the keyboard is after each change, code that cannot be
+  read or shown, code with positions, and "Remove everything". A figure was
+  drawn from a model changed that way, and again after a change of role
+  with the layout kept.
 - The three styles and the four directions (`"publication"` to the right,
   `"metro"` down, `"monochrome"` up and to the left), the Stop button, and a
   screen 375 pixels wide.
 - The six gallery DAGs, as DAGitty code, all draw at 180 mm (times above).
 
-Not checked: Firefox, Safari, a phone, a screen reader, and the browser's
-save dialog (the files were taken from the page's download links instead).
+Not checked: Firefox, Safari, a phone or other touch screen, a screen reader
+(also not for the lists), and the browser's save dialog (the files were taken from the page's download links instead).
 
 ## Open points
 
@@ -230,8 +255,10 @@ deno run --allow-read tests/parser-tests.js
 deno run --allow-all tests/page-check.js
 ```
 
-The first tests the reader against dagitty's own results. It also runs in a
-browser: open `tests/index.html` from the local server.
+The first tests the reader against dagitty's own results, and the writer and
+the changes of the lists: every plain DAG among the inputs must read back
+the same after it is written. It also runs in a browser: open
+`tests/index.html` from the local server.
 `tests/make-reference.R` rebuilds `tests/dagitty-reference.json` from
 `tests/probes.json` in desktop R with the dagitty package.
 
@@ -245,6 +272,8 @@ checks what a visitor would do:
   `.metro_cairo_available()` is gone (see [Devices](#devices)).
 - At 40 mm the page shows metrodag's message and the width that
   `diagnose_metro_dag()` suggests, and the figure is drawn at that width.
+- A model of four variables and four arrows is put together with the lists.
+  The code box must then hold exactly that model, and it is drawn.
 
 It takes about three minutes. With `PAGE_URL` set it checks a page that is
 already served, such as the published one, and `CHROME` names another
