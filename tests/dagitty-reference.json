@@ -2860,7 +2860,7 @@
       }
     },
     {
-      "code": "dag { b.x a -c B \"d e\" _f 1 \"é\" zz Z \"a b\" \"A-1\" \"x\\\"y\" }",
+      "code": "dag { b.x a \"-c\" B \"d e\" _f 1 \"é\" zz Z \"a b\" \"A-1\" \"x\\\"y\" }",
       "result": {
         "type": "dag",
         "nodes": ["1", "-c", "A-1", "a b", "d e", "x\"y", "é", "B", "Z", "_f", "a", "b.x", "zz"],
@@ -2961,7 +2961,7 @@
       }
     },
     {
-      "code": "dag { 10 [adjusted] 2 [adjusted] 1 [adjusted] b [adjusted] \"a c\" [adjusted] 007 [adjusted] 1.5 [adjusted] -3 [adjusted] 10 -> x }",
+      "code": "dag { 10 [adjusted] 2 [adjusted] 1 [adjusted] b [adjusted] \"a c\" [adjusted] 007 [adjusted] 1.5 [adjusted] \"-3\" [adjusted] 10 -> x }",
       "result": {
         "type": "dag",
         "nodes": ["1", "2", "10", "-3", "a c", "007", "1.5", "b", "x"],
@@ -3057,6 +3057,968 @@
         "exposure": ["Usual alcohol use"],
         "outcome": ["Coronary events"],
         "adjusted": ["Baseline health", "Household income", "Smoking at baseline"],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "My model\ndag { A -> B }",
+      "result": {
+        "error": "SyntaxError: Expected \"dag\", \"digraph\", \"graph\", \"mag\", \"pag\", \"pdag\", \"strict\", or [\\n\\r\\t ;] but \"M\" found."
+      }
+    },
+    {
+      "code": "my dag { A -> B }",
+      "result": {
+        "type": "dag",
+        "nodes": ["A", "B", "dag", "my"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "B"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { dag { A -> B } }",
+      "result": {
+        "type": "dag",
+        "nodes": ["A", "B", "dag"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "B"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { \"dag\" {A B} -> dag }",
+      "result": {
+        "type": "dag",
+        "nodes": ["A", "B", "dag"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "dag"
+          },
+          {
+            "from": "B",
+            "operator": "->",
+            "to": "dag"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "mag ->\nDAG { A }",
+      "result": {
+        "error": "SyntaxError: Expected [0-9a-zA-Z_.] but \">\" found."
+      }
+    },
+    {
+      "code": "Ca -> Mag\n{A B} -> C",
+      "result": {
+        "type": "dag",
+        "nodes": ["A", "B", "C", "Ca", "Mag"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "C"
+          },
+          {
+            "from": "B",
+            "operator": "->",
+            "to": "C"
+          },
+          {
+            "from": "Ca",
+            "operator": "->",
+            "to": "Mag"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { Ca -> Mag\n{A B} -> C }",
+      "result": {
+        "type": "dag",
+        "nodes": ["A", "B", "C", "Ca", "Mag"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "C"
+          },
+          {
+            "from": "B",
+            "operator": "->",
+            "to": "C"
+          },
+          {
+            "from": "Ca",
+            "operator": "->",
+            "to": "Mag"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { x [e] y [o] c [a] u [l] v [u] s [s] c -> x; x -> y; u -> y; v -> y; y -> s }",
+      "result": {
+        "type": "dag",
+        "nodes": ["c", "s", "u", "v", "x", "y"],
+        "edges": [
+          {
+            "from": "c",
+            "operator": "->",
+            "to": "x"
+          },
+          {
+            "from": "u",
+            "operator": "->",
+            "to": "y"
+          },
+          {
+            "from": "v",
+            "operator": "->",
+            "to": "y"
+          },
+          {
+            "from": "x",
+            "operator": "->",
+            "to": "y"
+          },
+          {
+            "from": "y",
+            "operator": "->",
+            "to": "s"
+          }
+        ],
+        "exposure": ["x"],
+        "outcome": ["y"],
+        "adjusted": ["c"],
+        "unobserved": ["u", "v"],
+        "selected": ["s"]
+      }
+    },
+    {
+      "code": "dag { x [E] y [O] x -> y }",
+      "result": {
+        "type": "dag",
+        "nodes": ["x", "y"],
+        "edges": [
+          {
+            "from": "x",
+            "operator": "->",
+            "to": "y"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { x [\"e\"] x -> y }",
+      "result": {
+        "type": "dag",
+        "nodes": ["x", "y"],
+        "edges": [
+          {
+            "from": "x",
+            "operator": "->",
+            "to": "y"
+          }
+        ],
+        "exposure": ["x"],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { x [e=1,o] }",
+      "result": {
+        "type": "dag",
+        "nodes": ["x"],
+        "edges": [],
+        "exposure": ["x"],
+        "outcome": ["x"],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { x -> y [o] }",
+      "result": {
+        "type": "dag",
+        "nodes": ["x", "y"],
+        "edges": [
+          {
+            "from": "x",
+            "operator": "->",
+            "to": "y"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { Z <-> A; \"b c\" <-> A; \"b c\" <-> .x; 10 <-> 9; 10 <-> 2; b <-> B; A -> Z; Z <-> \"b c\" }",
+      "result": {
+        "type": "dag",
+        "nodes": ["2", "9", "10", "b c", ".x", "A", "B", "Z", "b"],
+        "edges": [
+          {
+            "from": "b c",
+            "operator": "<->",
+            "to": ".x"
+          },
+          {
+            "from": "b c",
+            "operator": "<->",
+            "to": "A"
+          },
+          {
+            "from": "b c",
+            "operator": "<->",
+            "to": "Z"
+          },
+          {
+            "from": "10",
+            "operator": "<->",
+            "to": "2"
+          },
+          {
+            "from": "10",
+            "operator": "<->",
+            "to": "9"
+          },
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "Z"
+          },
+          {
+            "from": "A",
+            "operator": "<->",
+            "to": "Z"
+          },
+          {
+            "from": "B",
+            "operator": "<->",
+            "to": "b"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { A -> B; A <-> B; B <-> C; A <-> C }",
+      "result": {
+        "type": "dag",
+        "nodes": ["A", "B", "C"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "B"
+          },
+          {
+            "from": "A",
+            "operator": "<->",
+            "to": "B"
+          },
+          {
+            "from": "A",
+            "operator": "<->",
+            "to": "C"
+          },
+          {
+            "from": "B",
+            "operator": "<->",
+            "to": "C"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { B <-> A; A <-> B; B -> C }",
+      "result": {
+        "type": "dag",
+        "nodes": ["A", "B", "C"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "<->",
+            "to": "B"
+          },
+          {
+            "from": "B",
+            "operator": "->",
+            "to": "C"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { x [label=\"\"] y x -> y }",
+      "result": {
+        "type": "dag",
+        "nodes": ["x", "y"],
+        "edges": [
+          {
+            "from": "x",
+            "operator": "->",
+            "to": "y"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { x [note=\"a [selected] b\"] y [selected,note=\"q\"] x -> y }",
+      "result": {
+        "type": "dag",
+        "nodes": ["x", "y"],
+        "edges": [
+          {
+            "from": "x",
+            "operator": "->",
+            "to": "y"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": ["y"]
+      }
+    },
+    {
+      "code": "dag { \"s [e]\" [s] x -> \"s [e]\" }",
+      "result": {
+        "type": "dag",
+        "nodes": ["s [e]", "x"],
+        "edges": [
+          {
+            "from": "x",
+            "operator": "->",
+            "to": "s [e]"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": ["s [e]"]
+      }
+    },
+    {
+      "code": "dag { x [label=\"A \\\"b\\\" c\",e] x -> y }",
+      "result": {
+        "type": "dag",
+        "nodes": ["x", "y"],
+        "edges": [
+          {
+            "from": "x",
+            "operator": "->",
+            "to": "y"
+          }
+        ],
+        "exposure": ["x"],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { \"back\\slash\" [selected] x -> \"back\\slash\" }",
+      "result": {
+        "type": "dag",
+        "nodes": ["back\\slash", "x"],
+        "edges": [
+          {
+            "from": "x",
+            "operator": "->",
+            "to": "back\\slash"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": ["back\\slash"]
+      }
+    },
+    {
+      "code": "dag { 4294967294 -> a; 4294967295 -> a; 4294967296 -> a; 12 -> a; 0 -> a; 00 -> a }",
+      "result": {
+        "type": "dag",
+        "nodes": ["0", "12", "4294967294", "00", "4294967295", "4294967296", "a"],
+        "edges": [
+          {
+            "from": "0",
+            "operator": "->",
+            "to": "a"
+          },
+          {
+            "from": "00",
+            "operator": "->",
+            "to": "a"
+          },
+          {
+            "from": "12",
+            "operator": "->",
+            "to": "a"
+          },
+          {
+            "from": "4294967294",
+            "operator": "->",
+            "to": "a"
+          },
+          {
+            "from": "4294967295",
+            "operator": "->",
+            "to": "a"
+          },
+          {
+            "from": "4294967296",
+            "operator": "->",
+            "to": "a"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "digraph { A [e] A -> B }",
+      "result": {
+        "type": "digraph",
+        "nodes": ["A", "B"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "B"
+          }
+        ],
+        "exposure": ["A"],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { A -> B -> {} }",
+      "result": {
+        "type": "dag",
+        "nodes": ["A", "B"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "B"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { {} -> A -> B }",
+      "result": {
+        "type": "dag",
+        "nodes": ["A", "B"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "B"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { A -> {B C} [beta=1] }",
+      "result": {
+        "type": "dag",
+        "nodes": ["A", "B", "C"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "B"
+          },
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "C"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { A -> {B; C -> D} -> E }",
+      "result": {
+        "type": "dag",
+        "nodes": ["A", "B", "C", "D", "E"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "B"
+          },
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "C"
+          },
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "D"
+          },
+          {
+            "from": "B",
+            "operator": "->",
+            "to": "E"
+          },
+          {
+            "from": "C",
+            "operator": "->",
+            "to": "D"
+          },
+          {
+            "from": "C",
+            "operator": "->",
+            "to": "E"
+          },
+          {
+            "from": "D",
+            "operator": "->",
+            "to": "E"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { \"a -> b\" [exposure] \"a -> b\" -> \"{\" }",
+      "result": {
+        "type": "dag",
+        "nodes": ["a -> b", "{"],
+        "edges": [
+          {
+            "from": "a -> b",
+            "operator": "->",
+            "to": "{"
+          }
+        ],
+        "exposure": ["a -> b"],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "X [e]; Y [o]\nX -> Y",
+      "result": {
+        "type": "dag",
+        "nodes": ["X", "Y"],
+        "edges": [
+          {
+            "from": "X",
+            "operator": "->",
+            "to": "Y"
+          }
+        ],
+        "exposure": ["X"],
+        "outcome": ["Y"],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { \"tar in lungs\" -> lung-cancer }",
+      "result": {
+        "type": "dag",
+        "nodes": ["-cancer", "tar in lungs", "lung"],
+        "edges": [
+          {
+            "from": "tar in lungs",
+            "operator": "->",
+            "to": "lung"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { \"lung\"-cancer -> B }",
+      "result": {
+        "type": "dag",
+        "nodes": ["-cancer", "B", "lung"],
+        "edges": [
+          {
+            "from": "-cancer",
+            "operator": "->",
+            "to": "B"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { \"lung-cancer\" -> B }",
+      "result": {
+        "type": "dag",
+        "nodes": ["lung-cancer", "B"],
+        "edges": [
+          {
+            "from": "lung-cancer",
+            "operator": "->",
+            "to": "B"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { A -B }",
+      "result": {
+        "type": "dag",
+        "nodes": ["-B", "A"],
+        "edges": [],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { \"-B\" <- A }",
+      "result": {
+        "type": "dag",
+        "nodes": ["-B", "A"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "-B"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "Figure 1 (draft)\ndag { A -> B }",
+      "result": {
+        "error": "SyntaxError: Expected \"dag\", \"digraph\", \"graph\", \"mag\", \"pag\", \"pdag\", \"strict\", or [\\n\\r\\t ;] but \"F\" found."
+      }
+    },
+    {
+      "code": "dag { DAG m { A -> B } }",
+      "result": {
+        "type": "dag",
+        "nodes": ["A", "B", "DAG", "m"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "B"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { A -> dag {B} }",
+      "result": {
+        "type": "dag",
+        "nodes": ["A", "B", "dag"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "dag"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { A -> B };",
+      "result": {
+        "type": "dag",
+        "nodes": ["A", "B", "dag"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "B"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": ";dag { A -> B }",
+      "result": {
+        "type": "dag",
+        "nodes": ["A", "B", "dag"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "B"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag; { A -> B }",
+      "result": {
+        "type": "dag",
+        "nodes": ["A", "B", "dag"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "B"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "{ A -> B };",
+      "result": {
+        "type": "dag",
+        "nodes": ["A", "B"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "B"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { A [pos] A -> B }",
+      "result": {
+        "error": "TypeError: e.match is not a function"
+      }
+    },
+    {
+      "code": "dag { A [label] A -> B }",
+      "result": {
+        "error": "TypeError: e.label.replace is not a function"
+      }
+    },
+    {
+      "code": "dag { A [note] A -> B }",
+      "result": {
+        "type": "dag",
+        "nodes": ["A", "B"],
+        "edges": [
+          {
+            "from": "A",
+            "operator": "->",
+            "to": "B"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
+        "unobserved": [],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { {} -> A [beta=1] }",
+      "result": {
+        "error": "TypeError: Cannot read properties of undefined (reading 'attributes')"
+      }
+    },
+    {
+      "code": "dag { x [l=\"0.5\"] y [a=1] x -> y }",
+      "result": {
+        "type": "dag",
+        "nodes": ["x", "y"],
+        "edges": [
+          {
+            "from": "x",
+            "operator": "->",
+            "to": "y"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": ["y"],
+        "unobserved": ["x"],
+        "selected": []
+      }
+    },
+    {
+      "code": "dag { x [o] -> y }",
+      "result": {
+        "error": "SyntaxError: Expected [0-9a-zA-Z_.] but \">\" found."
+      }
+    },
+    {
+      "code": "dag { “Body mass” -> B }",
+      "result": {
+        "error": "SyntaxError: Expected \"-\", \"\\\"\", \"{\", \"}\", [0-9a-zA-Z_.], or [\\n\\r\\t ;] but \"“\" found."
+      }
+    },
+    {
+      "code": "dag { A –> B }",
+      "result": {
+        "error": "SyntaxError: Expected \"-\", \"--\", \"--@\", \"->\", \"<-\", \"<->\", \"<-@\", \"=\", \"@--\", \"@->\", \"@-@\", \"[\", \"\\\"\", \"{\", \"}\", [0-9a-zA-Z_.], or [\\n\\r\\t ;] but \"–\" found."
+      }
+    },
+    {
+      "code": "dag { \"my dag {\" -> B }",
+      "result": {
+        "type": "dag",
+        "nodes": ["my dag {", "B"],
+        "edges": [
+          {
+            "from": "my dag {",
+            "operator": "->",
+            "to": "B"
+          }
+        ],
+        "exposure": [],
+        "outcome": [],
+        "adjusted": [],
         "unobserved": [],
         "selected": []
       }

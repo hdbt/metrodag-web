@@ -31,6 +31,18 @@ const STRICTER = new Map([
   ['', 'dagitty returns an empty graph'],
   ['   ', 'dagitty returns an empty graph'],
   ['X E @0.1,0.2\nY O\n\nX Y', "DAGitty's old format"],
+  ['dag { a-b -> c }', 'dagitty makes variables called a and -b'],
+  ['dag { "tar in lungs" -> lung-cancer }', 'dagitty makes variables called lung and -cancer'],
+  ['dag { "lung"-cancer -> B }', 'dagitty makes variables called lung and -cancer'],
+  ['dag { A -B }', 'dagitty makes a variable called -B'],
+  ['dag { a<--b }', 'dagitty makes a variable called -b'],
+  ['dag { A->-1 }', 'dagitty makes a variable called -1'],
+  ['my dag { A -> B }', 'dagitty makes variables called my and dag'],
+  ['dag { dag { A -> B } }', 'dagitty makes a variable called dag'],
+  ['dag { DAG m { A -> B } }', 'dagitty makes variables called DAG and m'],
+  ['dag { A -> B };', 'dagitty makes a variable called dag'],
+  [';dag { A -> B }', 'dagitty makes a variable called dag'],
+  ['dag; { A -> B }', 'dagitty makes a variable called dag'],
 ]);
 
 const SYMMETRIC = ['<->', '--', '@-@'];
@@ -140,15 +152,40 @@ export async function runTests() {
   check(/Write arrows as/.test(message('dag { A \u2192 B }')), 'hint for a typed arrow', message('dag { A \u2192 B }'));
   check(/graph.*node/.test(message('dag { node -> B }')), 'message for a reserved name', message('dag { node -> B }'));
   check(/does not look like/.test(message('A B C')), 'message for text without arrows', message('A B C'));
+  check(/straight double quotes/.test(message('dag { \u201cBody mass\u201d -> B }')), 'hint for curly quotes',
+    message('dag { \u201cBody mass\u201d -> B }'));
+
+  // Slips that would change the graph without a word.
+  const refuses = (code, where, words) => check(position(code) === where && message(code).startsWith(words),
+    `refusal of ${JSON.stringify(code)}`, `${position(code)} ${message(code)}`);
+  refuses('dag {\n  tar-in-lungs -> Cancer\n}', '2:3',
+    'DAGitty reads tar-in-lungs as 3 names. A name with a hyphen needs double quotes: "tar-in-lungs".');
+  refuses('dag { "lung"-cancer -> B }', '1:7',
+    'DAGitty reads "lung"-cancer as 2 names. A name with a hyphen needs double quotes: "lung-cancer".');
+  refuses('dag { A -B }', '1:9', 'DAGitty reads -B as a name. Write arrows as -> or <-, or use double quotes: "-B".');
+  refuses('dag { A - B }', '1:9', 'Unexpected "-" where a variable name should stand. Write arrows as -> or <-.');
+  refuses('Figure 1 (draft):\ndag { A -> B }', '2:1',
+    '"dag" opens a graph here, but other text comes before it. Paste one graph only.');
+  refuses('dag { A -> B }\nDAG m { C -> D }', '2:1', '"DAG" opens a graph here');
+  refuses('dag { A -> B };', '1:15', 'Leave out this ";". It makes DAGitty read "dag" as a variable.');
+  refuses('dag { A [exposure] -> B }', '1:20',
+    'Unexpected "->" where a variable name should stand. Write attributes and arrows as statements of their own');
+  refuses('dag { -> B }', '1:7', 'Unexpected "->" where a variable name should stand. (line');
+  refuses('dag { A [pos] }', '1:10', '"pos" needs a value after "=".');
+  refuses('dag { "" -> B }', '1:7', 'A name cannot be empty.');
 
   const order = parseDagitty('dag { Z [adjusted] X [exposure] Y [outcome] Z -> X -> Y <- Z }');
   check(JSON.stringify(order.nodes) === '["Z","X","Y"]', 'variables keep the order they are first named in', JSON.stringify(order.nodes));
   check(order.edges.length === 3 && order.name === null, 'chain of three arrows');
   check(parseDagitty('dag G { A -> B }').name === 'G', 'graph name');
-  const notes = parseDagitty('dag { A [Exposure] B [outcome] A -> B }');
-  check(notes.notes.length === 1 && /lower case/.test(notes.notes[0]) && notes.roles.exposure.length === 0,
-    'note for a role written with a capital', JSON.stringify(notes.notes));
-  check(parseDagitty('dag { A [pos="1,2", exposure] }').notes.length === 0, 'no note for pos');
+  const notes = (code, expected) => check(parseDagitty(code).notes.join(' ') === expected,
+    `notes on ${JSON.stringify(code)}`, JSON.stringify(parseDagitty(code).notes));
+  const roles = 'Its roles are exposure, outcome, adjusted, latent and selected, in lower case.';
+  notes('dag { A [Exposure] B [outcome] A -> B }', `DAGitty does not know A [Exposure], so it is ignored. ${roles}`);
+  notes('dag { A [E, foo] B [outcom] A -> B }', `DAGitty does not know A [E], A [foo] and B [outcom], so they are ignored. ${roles}`);
+  notes('dag { A -> "B c" [outcome] }', 'DAGitty ignores a role given after an arrow, here [outcome]. ' +
+    'Give it to the variable in a statement of its own: "B c" [outcome].');
+  notes('dag { A [pos="1,2", exposure, note="q"] B [o] A -> B [beta=0.5] }', '');
 
   const refusal = (code) => metrodagRefusal(parseDagitty(code));
   check(refusal('dag { A [exposure] B [outcome] A -> B }') === null, 'a plain DAG passes');
@@ -186,6 +223,10 @@ export async function runTests() {
   const kept = 'dag {\n  bb="0,0,1,1"\n  A [exposure,pos="0.1,0.2"]\n  "B c" [outcome,pos="0.3,0.4"]\n  U [latent]\n  A -> "B c"\n  U -> A\n}';
   check(writeDagitty(parseDagitty(fromSite)) === kept, 'positions and settings are kept', writeDagitty(parseDagitty(fromSite)));
 
+  const letters = 'dag { A [e]; B [o]; C [a]; D [l]; E [u]; F [s]; G [Exposure]; A -> B }';
+  const words = 'dag {\n  A [exposure]\n  B [outcome]\n  C [adjusted]\n  D [latent]\n  E [latent]\n  F [selected]\n  G [Exposure]\n  A -> B\n}';
+  check(writeDagitty(parseDagitty(letters)) === words, 'one-letter roles are written as words', writeDagitty(parseDagitty(letters)));
+
   const throws = (run) => {
     try {
       run();
@@ -213,6 +254,10 @@ export async function runTests() {
   check(codeFor(smaller) === 'dag {\n  Smoking [exposure]\n  Cancer [outcome]\n  7\n  "a\\"b"\n}',
     'removing a variable removes its arrows', codeFor(smaller));
   check(codeFor(model) === built, 'a change leaves the graph it started from alone');
+  // Names that need double quotes in code, or look like the start of a graph.
+  const odd = ['lung-cancer', '-B', 'dag', 'my dag {', 'x [e]', 'A -> B'];
+  const oddModel = odd.slice(1).reduce((now, name) => withArrow(withVariable(now, name), odd[0], name), withVariable(emptyGraph(), odd[0]));
+  check(throws(() => codeFor(oddModel)) === '', 'names from the form are written so that they can be read', throws(() => codeFor(oddModel)));
   const moved = withRole(withArrow(parseDagitty(fromSite), 'U', 'B c'), 'U', 'adjusted');
   check(codeFor(moved) === kept.replace('U [latent]', 'U [adjusted]').replace('\n}', '\n  U -> "B c"\n}'),
     'a change keeps positions and settings', codeFor(moved));
