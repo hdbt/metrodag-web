@@ -92,6 +92,16 @@ metrodag's dagitty importer: the graph type, bidirected arcs, an empty graph,
 and two roles on one variable. Cycles and self-loops are refused by metrodag
 itself.
 
+The reader is stricter than dagitty where a slip would change the graph
+without a word. Without double quotes, dagitty reads `lung-cancer` as two
+variables, and `A -B` as `A` and an extra variable `-B`. In
+`my dag { A -> B }` and in `dag { A -> B };` it finds a variable called `dag`.
+The page refuses all of these, and says where the slip is and how to put it
+right. dagitty also passes over a role that it does not know, such as
+`[Exposure]`, and over a role given after an arrow. The page draws such a
+graph, and names what was ignored under the code box. metrodag's own reader,
+added after release 0.3.0, does the same.
+
 ### Devices
 
 webR 0.6.1 stops with "function signature mismatch" when a Cairo device draws
@@ -196,11 +206,16 @@ downloads, the size advice at 45 mm and the six gallery DAGs. Since then the
 reader, the four downloads of the example and the size advice are checked
 again on every change and every week; see [Automation](#automation).
 
-- The reader agrees with dagitty 0.3.4 on all 182 test inputs: 126 are read
-  identically and listed in the same order; both refuse 42; the reader alone
-  refuses 14, which are listed in `tests/parser-tests.js` (text after the
-  closing brace, an empty name, DAGitty's old format, and inputs for which
-  dagitty returns an empty graph).
+- The reader agrees with dagitty 0.3.4 on all 231 test inputs: 154 are read
+  identically and listed in the same order; both refuse 51; the reader alone
+  refuses 26, which are listed in `tests/parser-tests.js` (the slips under
+  [Failing loudly](#failing-loudly), an empty name, DAGitty's old format, and
+  inputs for which dagitty returns an empty graph).
+- On 26 December 2026 the page, dagitty 0.3.4 and metrodag's own reader
+  (development version 0.3.1.9000) also read 4,500 random inputs, most of them
+  with slips. The page accepts 1,690, and metrodag's reader gives the same graph
+  for each. So does dagitty for 1,674; at the other 16 it stops, because a
+  position is not a pair of numbers.
 - For the gallery's alcohol DAG, written as DAGitty code with the labels as
   variable names, the layout in the browser is identical to the layout in
   desktop R 4.5.1 with metrodag 0.3.0: every node position and all 118 route
@@ -220,6 +235,9 @@ again on every change and every week; see [Automation](#automation).
 - Refusals and messages: a syntax error, a bidirected arc, a `digraph`, two
   roles on one variable, a cycle, a self-loop, a label in Chinese, a Greek
   label in the PDF.
+- The slips and the ignored roles under [Failing loudly](#failing-loudly), and
+  one-letter roles such as `[e]` in the lists and in a figure, by hand on
+  26 December 2026, the messages also on a screen 375 pixels wide.
 - The lists, by hand at 432 and 1280 pixels: adding a variable with Enter,
   choosing a role, adding and removing arrows, removing a variable with its
   arrows, the refusals (no name, a name twice, `graph`, an arrow twice or to

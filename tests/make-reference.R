@@ -1,6 +1,6 @@
 # Writes tests/dagitty-reference.json: what the dagitty package returns for
 # each input in tests/probes.json. Run in desktop R with dagitty installed:
-#   Rscript --no-init-file browser-demo/tests/make-reference.R browser-demo/tests
+#   Rscript --no-init-file tests/make-reference.R tests
 # The parser tests compare the demo's own reader with these results.
 directory <- commandArgs(trailingOnly = TRUE)[1]
 probes <- jsonlite::fromJSON(file.path(directory, "probes.json"))
@@ -15,7 +15,8 @@ selected <- function(graph) {
     attributes <- gsub('"([^"\\\\]|\\\\.)*"', '""', hit[3L], perl = TRUE)
     if (!grepl("(^|,)\\s*selected\\s*(,|$)", attributes, perl = TRUE)) next
     id <- hit[2L]
-    if (startsWith(id, '"')) id <- gsub('\\\\(.)', "\\1", substring(id, 2L, nchar(id) - 1L), perl = TRUE)
+    # A backslash stands for itself, except before a double quote.
+    if (startsWith(id, '"')) id <- gsub('\\"', '"', substring(id, 2L, nchar(id) - 1L), fixed = TRUE)
     found <- c(found, id)
   }
   found
@@ -37,7 +38,8 @@ describe <- function(code) tryCatch({
 
 reference <- list(dagitty = jsonlite::unbox(as.character(utils::packageVersion("dagitty"))),
   results = lapply(probes, function(code) list(code = jsonlite::unbox(code), result = describe(code))))
-writeLines(jsonlite::toJSON(reference, pretty = TRUE), file.path(directory, "dagitty-reference.json"),
-  useBytes = TRUE)
+output <- file(file.path(directory, "dagitty-reference.json"), "wb")   # so that Windows adds no carriage returns
+writeLines(jsonlite::toJSON(reference, pretty = TRUE), output, useBytes = TRUE)
+close(output)
 cat(length(probes), "inputs,", sum(vapply(reference$results, function(r) is.null(r$result$error), logical(1))), "accepted by dagitty",
   as.character(utils::packageVersion("dagitty")), "\n")
